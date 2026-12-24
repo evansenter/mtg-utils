@@ -187,3 +187,23 @@ def test_a_thin_page_quotes_no_percentage(mm, monkeypatch, tmp_path, capsys,
     out = capsys.readouterr().out
     assert ("90.0%" in out) is quoted
     assert ("FEWER THAN 5 DECKS" in out) is not quoted
+
+
+@pytest.mark.parametrize("argv", [["ceiling", "--no-combos"], ["floor"]])
+def test_the_cli_reads_the_page_it_was_asked_for(mm, monkeypatch, tmp_path,
+                                                 argv):
+    """Dropped on the way, `--page` would quietly read the all-decks page."""
+    from conftest import patch_everywhere
+    asked = _answers(monkeypatch, {
+        f"commanders/{SLUG}.json": _page("Sol Ring", 900),
+        f"commanders/{SLUG}/optimized.json": _page("Sol Ring", 40)})
+    scry = {n.lower(): card(name=n, type_line="Artifact")
+            for n in (*PAIR, "Sol Ring")}
+    patch_everywhere(monkeypatch, "scry_fetch", lambda n, p=None: (scry, []))
+    deck = tmp_path / "d.txt"
+    deck.write_text("\n".join(PAIR) + "\n\n1 Sol Ring\n")
+    out = run_cli(mm, [argv[0], str(deck), "--page=optimized",
+                       f"--rec-cache={tmp_path / 'rec.json'}", *argv[1:]],
+                  str(tmp_path))
+    assert asked == [f"commanders/{SLUG}/optimized.json"]
+    assert "40 decks on EDHREC's 'optimized' page" in out
