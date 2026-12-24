@@ -3,5 +3,7 @@
   100 cards = 1 commander + 64 non-land + 35 lands  (1 MDFC land-backs)
   average non-land MV 2.36
   Game Changers (7, Scryfall game_changer): ['Ancient Tomb', 'Chrome Mox', 'Gamble', "Jeska's Will", 'Mana Vault', 'Mox Diamond', 'The One Ring']
+  official bracket: 5, by card counts alone (9 Game Changers, 6 permanent fast mana; rules of 2026-12-14)
+    CACHE IS OLDER THAN THESE RULES: Mox Amber, Mox Opal counted from the official list. Refetch with a new --cache.
   illegal: none
   colour identity violations: none

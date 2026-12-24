@@ -26,7 +26,8 @@ every time. Ownership reads a ManaBox CSV export: --collection.
 Subcommands
 -----------
   fetch       build/refresh the Scryfall cache for a decklist
-  verify      count, legality, colour identity, Game Changers, average MV
+  verify      count, legality, colour identity, Game Changers and the lowest
+              official bracket they allow, average MV
   mana        sources model + play simulation, worst lines first, with the
               tapped-land classes and the mulligan floor
   roster      land roster walk: every cycle slot, IN / benched / buy
@@ -66,6 +67,8 @@ front face -- so every comparison reduces both sides. See cards.front_name.
 # Everything public is re-exported here so `import mana_model` keeps
 # working for anything that used the single file as a library.
 
+from mtg_utils.brackets import (FAST_MANA, RULES_DATE, bracket_floor,
+                                is_fast_mana)
 from mtg_utils.cards import (BASIC_TYPE_COLOUR, COLOURS, CONDITIONAL_TAP_MARKERS,
                              CONDITIONAL_TAP_PATTERNS, FETCH_BASIC, FETCH_TAPPED,
                              MANA_SYMBOLS, ORDINALS, TURN_TAP, WORDNUM,
@@ -118,12 +121,12 @@ from mtg_utils.sources import UA_BROWSER, UA_TOOL
 from mtg_utils.sources.collection import COLLECTION, load_collection
 from mtg_utils.sources.moxfield import (moxfield_deck, moxfield_user_decks,
                                         parse_moxfield)
-from mtg_utils.sources.edhrec import (PAGE_CAP, display_floors, edhrec_fetch,
+from mtg_utils.sources.edhrec import (EDHREC_PAGES, PAGE_CAP, display_floors, edhrec_fetch,
                                       edhrec_slug, parse_commander_page)
 from mtg_utils.sources.edhtop16 import (MIN_ENTRIES, edhtop16_commander_name,
                                         edhtop16_fetch, parse_edhtop16)
 from mtg_utils.sources.ranking import (POPULATION, SOURCE_LABEL, fetch_ranking,
-                                       population_mismatch)
+                                       page_note, population_mismatch)
 from mtg_utils.sources.arena import (PRINTING_FIELDS, arena_fetch,
                                      arena_printings, pick_arena_printing)
 from mtg_utils.sources.scryfall import scry_fetch

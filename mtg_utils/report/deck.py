@@ -12,6 +12,7 @@ import time
 from collections import defaultdict
 from mtg_utils.analysis import (CURVE_TOP, deck_skeleton, floor_audit, verify,
                                 primer_audit)
+from mtg_utils.brackets import RULES_DATE, TOP
 from mtg_utils.cards import front_name
 from mtg_utils.decklist import as_cmdrs, flat
 from mtg_utils.formats import deck_size as format_deck_size
@@ -22,7 +23,7 @@ from mtg_utils.roster import (PAIR_CYCLES, identity_pairs, roster_colours,
 from mtg_utils.sources.collection import load_collection
 from mtg_utils.sources.edhrec import PAGE_CAP
 from mtg_utils.sources.edhtop16 import MIN_ENTRIES
-from mtg_utils.sources.ranking import (SOURCE_LABEL, fetch_ranking,
+from mtg_utils.sources.ranking import (SOURCE_LABEL, fetch_ranking, page_note,
                                         population_mismatch)
 from mtg_utils.sources.scryfall import scry_fetch
 from mtg_utils.sources.spellbook import spellbook, variant_says_illegal
@@ -43,11 +44,29 @@ from mtg_utils.sources.spellbook import spellbook, variant_says_illegal
 FLOOR_NAME_MIN = 44
 
 
-def report_verify(cmdr, entries, scry, fmt=None, size=None):
+def _bracket_lines(v, target):
+    n = len(v["game_changers"]) + len(v["stale_game_changers"])
+    floor, fast = v["bracket_floor"], len(v["fast_mana"])
+    print(f"  official bracket: {floor}{'' if floor == TOP else ' or higher'}, "
+          f"by card counts alone ({n} Game Changer{'' if n == 1 else 's'}, "
+          f"{fast} permanent fast mana; rules of {RULES_DATE})")
+    if floor < TOP:
+        print("    not checked: two-card combos, extra turns, mass land denial")
+    if v["stale_game_changers"]:
+        print(f"    CACHE IS OLDER THAN THESE RULES: "
+              f"{', '.join(v['stale_game_changers'])} counted from the "
+              f"official list. Refetch with a new --cache.")
+    if target and floor > target:
+        print(f"  *** TOO MANY GAME CHANGERS OR FAST MANA FOR BRACKET "
+              f"{target} ***")
+
+
+def report_verify(cmdr, entries, scry, fmt=None, size=None, bracket=None):
     """Counts, legality, colour identity. verify() measures; this formats.
 
     `size` is the expected total including commanders, defaulting to the
-    format's own -- `--size` overrides it.
+    format's own -- `--size` overrides it. `bracket` is the bracket the deck
+    is meant for; a floor above it is flagged.
     """
     v = verify(cmdr, entries, scry, fmt)
     if size is None:
@@ -65,6 +84,8 @@ def report_verify(cmdr, entries, scry, fmt=None, size=None):
     print(f"  average non-land MV {v['avg_mv']:.2f}")
     print(f"  Game Changers ({len(v['game_changers'])}, Scryfall game_changer): "
           f"{v['game_changers']}")
+    if v["bracket_floor"]:
+        _bracket_lines(v, bracket)
     print(f"  illegal: {v['illegal'] or 'none'}")
     print(f"  colour identity violations: {v['ci_violations'] or 'none'}")
     # The format's size, not a constant. Everything else in this block
@@ -413,7 +434,7 @@ def _floor_unranked_rows(rows, width):
 
 
 def report_floor(cmdr, entries, scry, rec_cache=None, cedh=False,
-                 threshold=50.0, sort="inclusion", fmt=None):
+                 threshold=50.0, sort="inclusion", fmt=None, page=None):
     """The inverse of `ceiling`: what is IN the list and the population is not.
 
     NETWORK unless `rec_cache` already holds the page, exactly as `ceiling`
@@ -433,7 +454,7 @@ def report_floor(cmdr, entries, scry, rec_cache=None, cedh=False,
     card and see where it sits; a table that silently omits it teaches them
     that absence means "fine to cut".
     """
-    rank = fetch_ranking(as_cmdrs(cmdr), rec_cache, cedh)
+    rank = fetch_ranking(as_cmdrs(cmdr), rec_cache, cedh, page)
     print(f"\n=== FLOOR vs {SOURCE_LABEL[rank['source']]}: {rank['label']} ===")
     # The caveat, and NOT a legality filter. Every card `floor` ranks is
     # already in the list, so there is nothing here to drop -- `verify` is
@@ -441,7 +462,7 @@ def report_floor(cmdr, entries, scry, rec_cache=None, cedh=False,
     # what the figures MEAN: a card's inclusion among Commander decks is
     # weak evidence about whether to cut it from a Standard Brawl one, and
     # this command exists to price a cut.
-    for line in population_mismatch(rank["source"], fmt):
+    for line in [*page_note(rank), *population_mismatch(rank["source"], fmt)]:
         print(line)
     if rank["source"] == "edhtop16":
         # The entry count sits beside every percentage, never behind it, for

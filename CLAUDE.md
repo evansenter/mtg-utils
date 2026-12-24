@@ -254,7 +254,9 @@ golden snapshots only exercise the hands five particular decks happen to deal.
 `cards.py` → `profiles.py` → `castability.py` → `analysis.py` → `report/` →
 `cli.py`, with `decklist.py`, `formats.py`, `roster.py`, `primer.py`,
 `parallel.py` and `sources/` alongside. `formats.py` sits at the bottom with `cards.py` and
-imports nothing: it is three facts per format and every layer above reads it. `sources/arena.py` resolves the
+imports nothing: it is three facts per format and every layer above reads it.
+`brackets.py` holds the official bracket limits and the dated fast-mana list,
+which Scryfall does not carry. `sources/arena.py` resolves the
 `(SET) NUMBER` an Arena import line needs, and is the one source module whose
 SELECTION rules matter more than its fetch -- `pick_arena_printing` is pure so
 they can be tested without the network. `sources/ranking.py` sits above
@@ -287,7 +289,7 @@ live with their consumer rather than in a shared constants module.
 do not change or disappear — anything already in use keeps working. Adding a
 subcommand or a flag is fine and has happened (`ceiling`; `--reps`, `--seed`,
 `--swap`, `--rec-cache`, `--cedh`, `--bar`, `--format`, `--size`, `--colours`,
-`--turns`, `--arena`, `--arena-cache`, `--lines`), and costs one `--help`
+`--turns`, `--arena`, `--arena-cache`, `--lines`, `--bracket`, `--page`), and costs one `--help`
 snapshot. Renaming or removing one is not.
 
 A flag that changes DEFAULT behaviour is a different thing from a flag that

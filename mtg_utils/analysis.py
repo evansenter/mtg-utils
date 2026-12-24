@@ -3,6 +3,7 @@ import math
 import random
 import re
 
+from mtg_utils.brackets import bracket_floor, is_fast_mana
 from mtg_utils.cards import (enters_tapped_turn, front,
                              front_name, has_land_back,
                              is_front_land, is_tapped_fetcher, land_face,
@@ -34,7 +35,7 @@ def verify(cmdr, entries, scry, fmt=None):
     cmdrs = as_cmdrs(cmdr)
     names = flat(cmdr, entries)
     total = len(names)
-    gc, illegal, ci_bad = [], [], []
+    gc, stale_gc, illegal, ci_bad = [], [], [], []
     ident = set()
     for cn in cmdrs:
         if scry.get(cn.lower()):
@@ -53,6 +54,10 @@ def verify(cmdr, entries, scry, fmt=None):
             ci_bad.append((n, "".join(c["color_identity"])))
         if c.get("game_changer"):
             gc.append(n)
+        elif is_fast_mana(n):
+            # On the official list and not flagged, so this record was cached
+            # before the rules changed and others may be out of date too.
+            stale_gc.append(n)
         # An MDFC land back is classified with the front-face lands, because
         # build_land_profiles scores it off the same face: 35 of the 50
         # commander-legal ones enter tapped outright, and this header called
@@ -103,7 +108,11 @@ def verify(cmdr, entries, scry, fmt=None):
             elif cm:
                 cond.append((n, cm))
                 cond_n += q
+    fast = sorted(n for n in gc + stale_gc if is_fast_mana(n))
     return {"total": total, "lands": lands, "mdfc_land_backs": mdfc,
+            "fast_mana": fast, "stale_game_changers": sorted(stale_gc),
+            "bracket_floor": (bracket_floor(len(gc) + len(stale_gc), len(fast))
+                              if legality == "commander" else None),
             "nonland": nonland, "avg_mv": mv_sum / nonland if nonland else 0,
             "game_changers": sorted(gc), "illegal": illegal,
             "ci_violations": ci_bad, "truly_tapped": truly,

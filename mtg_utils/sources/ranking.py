@@ -72,7 +72,17 @@ def population_mismatch(source, fmt=None):
             "recommendation for this format.")
 
 
-def fetch_ranking(cmdrs, rec_cache=None, cedh=False):
+def page_note(rank):
+    """Lines saying which bracket page a ranking came from, () for all decks."""
+    if not rank.get("page"):
+        return ()
+    n = rank["page_decks"]
+    return (f"  {n if n is not None else 'unknown number of'} decks on "
+            f"EDHREC's '{rank['page']}' page. That is EDHREC's own label, not "
+            f"the official bracket.",)
+
+
+def fetch_ranking(cmdrs, rec_cache=None, cedh=False, page=None):
     """Commander(s) -> the population's ranking, as one bundle.
 
     NETWORK unless `rec_cache` already holds the page. Raises SystemExit when
@@ -88,6 +98,8 @@ def fetch_ranking(cmdrs, rec_cache=None, cedh=False):
                     for edhtop16. `ranked` is the depth a bound rests on and
                     the one a caller must quote -- see display_floors
         n_entries   tournament entries counted; None for EDHREC
+        page        the EDHREC bracket page read, None for all decks, and
+        page_decks  how many decks that page counts
         exhaustive  True when an unranked card is a measured zero, not a bound
     """
     if cedh:
@@ -100,6 +112,8 @@ def fetch_ranking(cmdrs, rec_cache=None, cedh=False):
                 "capped": [], "floors": {}, "n_entries": n_entries,
                 "exhaustive": True}
     slug = edhrec_slug(cmdrs)
+    if page:
+        slug = f"{slug}/{page}"
     data = edhrec_fetch(slug, rec_cache)
     if data is None:
         raise SystemExit(
@@ -109,4 +123,6 @@ def fetch_ranking(cmdrs, rec_cache=None, cedh=False):
     rows, capped = parse_commander_page(data)
     return {"source": "edhrec", "label": slug, "rows": rows, "capped": capped,
             "floors": display_floors(data), "n_entries": None,
-            "exhaustive": False}
+            "exhaustive": False, "page": page,
+            "page_decks": ((data.get("container") or {}).get("json_dict") or {}
+                           ).get("card", {}).get("num_decks")}

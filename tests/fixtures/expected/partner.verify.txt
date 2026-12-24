@@ -3,5 +3,6 @@
   100 cards = 2 commanders + 60 non-land + 38 lands  (1 MDFC land-backs)
   average non-land MV 2.07
   Game Changers (11, Scryfall game_changer): ['Ancient Tomb', 'Cyclonic Rift', 'Demonic Tutor', 'Enlightened Tutor', 'Fierce Guardianship', 'Mana Vault', 'Rhystic Study', 'Smothering Tithe', "Teferi's Protection", 'The One Ring', 'Vampiric Tutor']
+  official bracket: 5, by card counts alone (11 Game Changers, 2 permanent fast mana; rules of 2026-12-14)
   illegal: none
   colour identity violations: none
