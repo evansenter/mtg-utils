@@ -620,6 +620,23 @@ listing it three times buries the other findings.
 that is not in the list is exactly the interesting case, so its Scryfall record
 was never fetched by the decklist pass.
 
+### Measuring a card the report does not list
+
+```
+python3 mana_model.py mana deck.txt --lines "Tribute to the World Tree;Regal Imperiosaur"
+```
+
+The worst-lines table groups by pip requirement and stops at five, so a card
+can be the worst colour fault in a deck and never be named. `--lines` adds a
+row for each card you name to the **play simulation** table, at that card's own
+turn, with its baseline beside it. It comes out of the same simulated games, so
+it moves no other figure.
+
+A name that cannot be measured is **refused by name** rather than left out: a
+card that is not in the deck, a land, a mana value of 0, or a card that comes
+down past the horizon (raise it with `--turns`). `;` separates names, as with
+`--adds`; a lone name containing a comma needs a trailing one.
+
 ### Measuring a named swap
 
 ```

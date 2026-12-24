@@ -27,6 +27,7 @@ the one thing the golden suite exists to make impossible.
 | `ceiling.lands.rec.json` | An EDHREC-shaped page ranking seven lands: four the roster can rank, three it deliberately cannot |
 | `ceiling.lands.scry.json` | Real Scryfall records for those seven — a **projection**, kept for their type lines |
 | `roster_brg.scry.json` | Whole Scryfall records for Ziatora's Proving Ground and Savage Lands, captured 2026-09-26 — the two BRG cycle members `roster --colours=BRG` looks up that `brawl.scry.json` never held |
+| `basicfetch.scry.json` | Whole Scryfall records for four fetch wordings plus Bayou, Island and Snow-Covered Swamp, captured 2026-12-24 — which lands a fetch that says "basic" can find |
 | `fetchland.scry.json` | Whole Scryfall records for the fetch family, captured 2026-08-17 — every way a "search your library for a land" clause can behave |
 | `mdfc.scry.json` | Whole Scryfall records for two MDFC land backs, captured 2026-12-24 — Bala Ged Recovery, whose land always enters tapped, and Sink into Stupor, whose land asks for 3 life. Every MDFC in the five decks is the second kind |
 
@@ -46,11 +47,9 @@ commander, chosen one per behaviour rather than by deck:
 | Plains / Island / Swamp / Mountain / Forest | the fetch targets: a fetch's colours are read off the basic types in the same deck |
 | Kenrith, the Returned King | a five-colour commander, so `verify` can be run over any subset of the above |
 
-Deliberately **no typed nonbasics** (no Bayou, no shockland). `fetch_targets`
-matches a basic *type* rather than a basic *card*, which is correct for Verdant
-Catacombs and wrong for Evolving Wilds — a separate finding, listed as a
-residual under `KNOWN_ISSUES.md` #23 and not fixed there. Keeping duals out of
-this fixture means none of its cases silently depends on which way that goes.
+Deliberately **no typed nonbasics** (no Bayou, no shockland), so none of its
+cases depends on whether a fetch can find a dual. That question has its own
+fixture, `basicfetch.scry.json`.
 
 ## The `ceiling` fixtures
 
