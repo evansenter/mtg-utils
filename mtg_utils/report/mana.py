@@ -4,7 +4,7 @@ Everything here formats a Monte Carlo measurement, so everything here prints
 a figure with its noise beside it. analysis.py does the measuring.
 """
 from mtg_utils.analysis import analyse_mana, compare_swap, sweep_variants
-from mtg_utils.castability import PLAYSIM_TURNS
+from mtg_utils.castability import PLAYSIM_TURNS, pip_string
 from mtg_utils.formats import spec as format_spec
 
 
@@ -94,7 +94,7 @@ def report_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None, reps=3,
     print(f"\n--- sources model (colour), worst lines "
           f"({sims} sims over {_reps(reps)}, seed {seed}) ---")
     for p, turn, mv, req, cards, sp in rows:
-        pips = "".join("{%s}" % x for x in req)
+        pips = pip_string(req)
         print(f"  T{turn} {pips:12} {p*100:5.1f}% ±{sp*100:3.1f}"
               f"   {', '.join(cards[:3])}")
 

@@ -35,6 +35,17 @@ def pips_from_cost(cost):
     return req
 
 
+def pip_string(req):
+    """Requirements back to a cost string: the inverse of `pips_from_cost`.
+
+    A hybrid requirement is held as "BG" and has to be written "{B/G}". Lines
+    are parsed again by the simulation, and "{BG}" is dropped there without an
+    error for six of the ten pairs, so the line measures as easier than the
+    card. Every cost string, printed or parsed, comes from here.
+    """
+    return "".join("{%s}" % "/".join(x) for x in req)
+
+
 def castable_faces(card):
     """Split and aftermath cards have a top-level cmc equal to the SUM of both
     halves, right for the stack and wrong for 'can I cast this on curve'."""

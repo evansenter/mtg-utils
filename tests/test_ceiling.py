@@ -938,3 +938,23 @@ def test_the_audit_has_a_total_order(mm, sort):
             for n in ("Zzz Card", "Aaa Card", "Mmm Card")]
     a = mm.ceiling_audit("Cmdr", {}, rows, [], {}, {}, threshold=50.0, sort=sort)
     assert [m["name"] for m in a["missing"]] == ["Aaa Card", "Mmm Card", "Zzz Card"]
+
+
+@pytest.mark.parametrize("message,closed", [
+    ("Only persisted queries are allowed in production. "
+     "Plain text queries are disabled.", True),
+    ("Cannot query field 'x' on type 'Commander'.", False),
+], ids=["cedh/closed api is named", "cedh/other errors pass through"])
+def test_an_edhtop16_error_says_what_it_means(mm, monkeypatch, message, closed):
+    """edhtop16 closed its API to outside queries. The raw error read as a bug
+    in this tool's query; any other error must still be shown as it came."""
+    import subprocess
+    reply = json.dumps({"errors": [message]})
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k:
+                        subprocess.CompletedProcess(a, 0, stdout=reply))
+    with pytest.raises(SystemExit) as e:
+        mm.edhtop16_fetch("Kinnan, Bonder Prodigy")
+    text = str(e.value)
+    assert ("no longer accepts queries" in text) is closed
+    assert ("Drop --cedh" in text) is closed
+    assert (message in text) is not closed

@@ -83,9 +83,9 @@ from mtg_utils.profiles import (ACTIVATION_GATE, ADDITIONAL_COST,
                                 ritual_add, triggered_mana, unrestricted_mana)
 from mtg_utils.castability import (PLAYSIM_MAX_TURNS, PLAYSIM_TURNS, _match,
                                    at_least_in_draw,
-                                   castable, castable_faces, pips_from_cost,
-                                   playable_set, playsim, playsim_report,
-                                   probability, tapped_at)
+                                   castable, castable_faces, pip_string,
+                                   pips_from_cost, playable_set, playsim,
+                                   playsim_report, probability, tapped_at)
 from mtg_utils.decklist import (DECISION, apply_swaps, as_cmdrs, by_front_face,
                                 diff_multiset, flat,
                                 parse_swaps, read_decisions, read_decklist,

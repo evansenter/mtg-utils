@@ -8,7 +8,7 @@ import random
 import time
 from collections import Counter
 from mtg_utils.analysis import commander_lines, verify, worst_lines
-from mtg_utils.castability import playsim_report
+from mtg_utils.castability import pip_string, playsim_report
 from mtg_utils.decklist import as_cmdrs, diff_multiset, flat
 from mtg_utils.profiles import (build_accel_profiles, build_land_profiles,
                                 build_ritual_profiles)
@@ -87,8 +87,7 @@ def report_calibrate(deck_ids, cache_path, sims, trials, user=None, fmt=None):
                             random.Random(17), top=1, deck_size=deck_size)
         lines = []
         for pr, turn, mv, req, cards in srows:
-            lines.append((f"{cards[0]} T{turn}", mv,
-                          "".join("{%s}" % x for x in req)))
+            lines.append((f"{cards[0]} T{turn}", mv, pip_string(req)))
         lines += commander_lines(cmdr, scry)
         res = playsim_report(lands, accels, deck_size, lines, trials,
                              random.Random(17), rituals=rituals)

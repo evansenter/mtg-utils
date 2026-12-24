@@ -8,7 +8,8 @@ from mtg_utils.cards import (enters_tapped_turn, front,
                              is_front_land, is_tapped_fetcher, land_face)
 from mtg_utils.castability import (PLAYSIM_MAX_TURNS, PLAYSIM_TURNS,
                                    at_least_in_draw, castable_faces,
-                                   pips_from_cost, playsim_report, probability)
+                                   pip_string, pips_from_cost,
+                                   playsim_report, probability)
 from mtg_utils.decklist import apply_swaps, as_cmdrs, flat
 from mtg_utils.formats import says_illegal
 from mtg_utils.parallel import pmap
@@ -237,8 +238,7 @@ def commander_lines(cmdr, scry):
         if not c:
             continue
         out.append((f"{cn} on curve", int(front(c, "cmc", 0) or 0),
-                    "".join(f"{{{x}}}" for x in
-                            pips_from_cost(front(c, "mana_cost", "")))))
+                    pip_string(pips_from_cost(front(c, "mana_cost", "")))))
     return out
 
 
@@ -288,11 +288,7 @@ def named_lines(wanted, cmdr, entries, scry, turns=PLAYSIM_TURNS):
             # matching one that is already in the table.
             if has_land_back(c):
                 label = front_name(label)
-            # The simulation parses this string again, so a hybrid pip has to go
-            # back as "{B/G}". Written "{BG}" it is dropped without an error
-            # and the line becomes its own baseline.
-            lines.append((f"{label} T{turn}", mv,
-                          "".join("{%s}" % "/".join(x) for x in req)))
+            lines.append((f"{label} T{turn}", mv, pip_string(req)))
     return lines
 
 
@@ -493,13 +489,10 @@ def analyse_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None,
             if key in seen:
                 continue
             seen.add(key)
-            lines.append((f"{cards[0]} T{turn}", mv,
-                          "".join("{%s}" % x for x in req)))
+            lines.append((f"{cards[0]} T{turn}", mv, pip_string(req)))
         lines += commander_lines(cmdr, scry)
     # Results are keyed by label, so a named card that is already a worst line
-    # keeps its one row. The named version wins: the worst-line builder above
-    # writes a hybrid pip in a form the simulation drops, and a card asked for
-    # by name has to be measured on the cost it has.
+    # keeps its one row.
     if extra_lines:
         lines = list({l[0]: l for l in [*lines, *extra_lines]}.values())
     res = replicate_playsim(lands, accels, deck_size, lines, trials, seed, reps,
@@ -603,7 +596,7 @@ def sweep_variants(cmdr, entries, scry, land_deltas, accel_deltas, trials,
     # five sixths of the turns simulated for nothing on a two-drop.
     res = replicate_playsim_many(
         configs, deck_size,
-        [("cmdr", cmv, "".join(f"{{{x}}}" for x in creq))],
+        [("cmdr", cmv, pip_string(creq))],
         trials, seed, reps, turns=_cturn, rituals=rituals, jobs=jobs)
     return {"rituals": rituals,
             "rows": [(len(l), len(a), r) for (l, a), r in zip(configs, res)]}
@@ -705,7 +698,7 @@ def compare_swap(cmdr, entries, scry, swaps, sims, trials, seed=17, reps=3,
     for key in sorted(base_rows.keys() & after_rows.keys(),
                       key=lambda k: (base_rows[k][0], k)):
         turn, mv, req = key
-        label = f"T{turn} " + "".join("{%s}" % x for x in req)
+        label = f"T{turn} " + pip_string(req)
         r = row(label, base_rows[key], after_rows[key])
         r["cards"] = cards[key]
         sources.append(r)

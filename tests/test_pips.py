@@ -48,3 +48,31 @@ def test_castable_faces_normal(mm):
     assert list(mm.castable_faces(card(type_line="Creature", cmc=5,
                                        mana_cost="{2}{R}{G}{W}", name="Pantlaza"))) == [
         ("Pantlaza", "{2}{R}{G}{W}", 5)]
+
+
+@pytest.mark.parametrize("pair", ["W/U", "W/B", "U/B", "U/R", "B/R", "B/G",
+                                  "R/G", "R/W", "G/W", "G/U"])
+def test_default_rows_keep_a_hybrid_pip(mm, pair):
+    """The commander and worst-line rows are parsed again by the simulation.
+    Written "{BG}", six of the ten pairs were dropped there without an error
+    and the row measured as if the card had no colours."""
+    cost = "{1}{%s}{%s}" % (pair, pair)
+    card = {"name": "Hybrid", "type_line": "Creature", "layout": "normal",
+            "mana_cost": cost, "cmc": 3, "color_identity": [],
+            "oracle_text": "", "legalities": {"commander": "legal"}}
+    want = mm.pips_from_cost(cost)
+    assert len(want) == 2
+    (_label, _mv, pips), = mm.commander_lines("Hybrid", {"hybrid": card})
+    assert mm.pips_from_cost(pips) == want
+    a = mm.analyse_mana("Cmdr", {"Hybrid": 1, "Waste": 98},
+                        {"hybrid": card, "waste": {
+                            "name": "Waste", "type_line": "Land", "cmc": 0,
+                            "layout": "normal", "mana_cost": "",
+                            "oracle_text": "{T}: Add {C}.",
+                            "produced_mana": ["C"], "color_identity": [],
+                            "legalities": {"commander": "legal"}}},
+                        40, 40, reps=1)
+    (label, _mv, pips), = a["lines"]
+    assert mm.pips_from_cost(pips) == want
+    # Colourless lands only: the pips cannot be paid, so the row must be zero.
+    assert a["sim"]["play"]["lines"][label][0] == 0
