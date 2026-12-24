@@ -190,6 +190,37 @@ def enters_tapped(face, card=None):
     return tapped, cond
 
 
+# "unless you control a Mountain or a Forest" -- a condition naming nothing but
+# basic land types, which is the one kind a decklist can rule out for certain.
+_BASIC_TYPES = "|".join(BASIC_TYPE_COLOUR)
+TYPE_CONDITION = re.compile(
+    rf"unless you control an? ({_BASIC_TYPES})(?: or an? ({_BASIC_TYPES}))?\.")
+
+
+def never_untapped(face, name, deck_names, scry):
+    """True when no OTHER land in the deck has a type this land asks for.
+
+    Mistrise Village in a mono-blue deck always enters tapped, and reading the
+    wording alone called it conditional, which both models score as untapped.
+    A deck with even one such land keeps the conditional reading: how often it
+    is in play is not priced, the same as any checkland.
+    """
+    m = TYPE_CONDITION.search((face.get("oracle_text") or "").lower())
+    if not m:
+        return False
+    wanted = [t for t in m.groups() if t]
+    for other in deck_names:
+        lf = land_face(scry.get(other.lower()) or {})
+        if not lf or other.lower() == name.lower():
+            continue
+        types = (lf.get("type_line") or "").lower()
+        txt = (lf.get("oracle_text") or "").lower()
+        # Urborg and Yavimaya give every land the type, themselves included.
+        if any(t in types or f"each land is a {t}" in txt for t in wanted):
+            return False
+    return True
+
+
 def fetch_targets(txt):
     out = set()
     if "search your library for a" not in txt:

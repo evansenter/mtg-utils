@@ -36,7 +36,7 @@ written down beside it. Open problems are GitHub issues, not entries here.
 #21 and #22 came out of the first run of this toolchain on a deck it had
 never seen — a 60-card Standard Brawl list. #21 moved numbers on three
 fixtures and supersedes one row of #13; #22 is what that same run deliberately
-did NOT change. #23 (tapped fetchlands) is the newest.
+did NOT change.
 
 Its job did not end when the list emptied. It exists because "a finding that
 lives only in scrollback is a finding that gets rediscovered", so when you
@@ -45,8 +45,9 @@ nobody greps. #13 (conditional accelerants), #14 (no mulligan model), #18
 (where the Monte Carlo optimisation stops, and the faster ideas that were
 measured and rejected), #20 (what `floor` can and cannot say about a card
 the ranking page never ranked), #22 (what the format-awareness pass
-deliberately left alone), #24 (what the 2026-09 audit left alone) and #25
-("any combination of" read as one mana) are all
+deliberately left alone), #24 (what the 2026-09 audit left alone), #25
+("any combination of" read as one mana) and #26 (three-Island conditions and
+counter lands) are all
 that shape: deliberate limitations,
 priced and kept.
 
@@ -313,8 +314,8 @@ banner with a different module's docstring, and `--help` is snapshot-tested.
 `tests/fixtures/` holds five decks — mono-colour, multicolour, colourless, a
 partner pair and a 60-card Standard Brawl list — plus frozen Scryfall caches, a
 ManaBox export, the `ceiling.*` captures for EDHREC and edhtop16,
-`floor.rec.json`, `brawl.arena.json`, and `fetchland.scry.json`, a cache with
-no deck beside it. **They are frozen inputs. Never edit one; add a new one.**
+`floor.rec.json`, `brawl.arena.json`, and `fetchland.scry.json` and
+`landcosts.scry.json`, caches with no deck beside them. **They are frozen inputs. Never edit one; add a new one.**
 
 The Brawl deck is the only fixture that is not Commander, and it is what makes
 a format claim falsifiable at all: four 100-card Commander decks cannot fail a

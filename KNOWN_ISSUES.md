@@ -8,7 +8,7 @@ a reported number was moved on purpose, with what moved written down beside it.
 The file's job does not end when the list empties. It exists because a finding
 that lives only in scrollback gets rediscovered — so a decision NOT to do
 something belongs here too, not in a commit message nobody greps. #13, #14,
-#18, #20, #22, #24 and #25 are that shape, and #15 and #21 are the other one: a limitation that
+#18, #20, #22, #24, #25 and #26 are that shape, and #15 and #21 are the other one: a limitation that
 was priced, kept, and later revisited deliberately, with the earlier entry left
 standing — #21 supersedes one row of #13's table and says so at the top of both.
 #17 carries a residual of the same kind inside an otherwise-fixed entry, with
@@ -1501,3 +1501,32 @@ The same audit made name comparison go through the front face in `--swap`,
 {G}"* as 1. Reading it as 3 would credit Orcish Lumberjack, which sacrifices a
 Forest each time, with three mana every turn: a larger error in the direction
 this repo avoids. It needs the sacrifice priced first. Understates.
+
+---
+
+## 26. Lands were credited with mana the deck could not count on — CHANGED
+
+Two readings of a land's text that ignored what the ability or the deck needs.
+
+**A mana ability that spends a permanent was free (#45).** Phyrexian Tower's
+`{T}, Sacrifice a creature: Add {B}{B}` made it a two-mana {B}{C} land every
+turn. A land now loses an ability that sacrifices something or taps a creature,
+as long as another ability still makes mana. Tower and Crystal Vein are one
+{C}, Holdout Settlement and Survivors' Encampment are {C}, and Lake of the Dead
+is one {B} rather than four. Accelerants are untouched: Ashnod's Altar is a
+source on purpose.
+
+**A type condition ignored the deck (#46).** Mistrise Village ("unless you
+control a Mountain or a Forest") was untapped in a mono-blue deck. It is now
+truly tapped when no other land in the library has a named type, in both models
+and in the `mana` header.
+
+### Left alone
+
+- **"Three or more other Islands"** (Mystic Sanctuary and its cycle) stays
+  truly tapped. In a deck full of Islands it is often untapped by turn four, so
+  this understates it. Doing better needs the simulation to count land types.
+- **Counters** (Gemstone Mine, Saprazzan Skerry, the Vivid lands) are not
+  priced. These lands keep their mana for good. Overstates in long games.
+- **Other conditions** (a legendary creature, a basic, a planeswalker) are read
+  from the wording alone, as before.
