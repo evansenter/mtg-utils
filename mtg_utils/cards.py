@@ -29,8 +29,9 @@ CONDITIONAL_TAP_MARKERS = (
 # The life figure VARIES and must never be hard-coded. "you may pay 2 life" was
 # the shockland's number standing in for the whole class, so The Black Gate
 # ("you may pay 3 life") fell through to TRULY TAPPED -- a wrong verdict that
-# looked right, and it shipped in a calibration table. The whole Zendikar MDFC
-# land-back cycle pays 3 and was misclassified the same way.
+# looked right, and it shipped in a calibration table. The 15 MDFC land backs
+# that pay 3 were misclassified the same way. That is not every MDFC: the other
+# 35 commander-legal land backs carry no life clause and really do enter tapped.
 CONDITIONAL_TAP_PATTERNS = (
     r"you may pay \d+ life",
     r"unless you pay \d+ life",

@@ -10,7 +10,8 @@ label:
 
 Only the first is untapped, and `build_land_profiles` scored all three as
 untapped any-colour sources -- see KNOWN_ISSUES.md #23. Oracle text here comes
-from `fetchland.scry.json`, captured from Scryfall and frozen; nothing in this
+from `fetchland.scry.json`, captured from Scryfall and frozen (the two MDFCs
+come from `mdfc.scry.json`, captured the same way); nothing in this
 file is typed from memory, because an invented wording has passed a case in
 this repo before while the real card was misclassified.
 """
@@ -23,6 +24,7 @@ import pytest
 from conftest import FIXTURES
 
 CACHE = os.path.join(FIXTURES, "fetchland.scry.json")
+MDFC_CACHE = os.path.join(FIXTURES, "mdfc.scry.json")
 
 # Every land in the fixture. The basics are targets rather than subjects: a
 # fetch's colours are read off the basic types present in the same deck.
@@ -30,11 +32,17 @@ LANDS = ["Evolving Wilds", "Terramorphic Expanse", "Fabled Passage", "Bad River"
          "Prismatic Vista", "Wooded Foothills", "Terminal Moraine",
          "Plains", "Island", "Swamp", "Mountain", "Forest"]
 
+# One land back that always enters tapped and one that asks for 3 life.
+TAPPED_BACK, CONDITIONAL_BACK = "Bala Ged Recovery", "Sink into Stupor"
+MDFCS = [TAPPED_BACK, CONDITIONAL_BACK]
+
 
 @pytest.fixture(scope="module")
 def scry():
     with open(CACHE, encoding="utf-8") as f:
-        return json.load(f)
+        cache = json.load(f)
+    with open(MDFC_CACHE, encoding="utf-8") as f:
+        return {**cache, **json.load(f)}
 
 
 @pytest.fixture
@@ -129,27 +137,62 @@ def test_verify_counts_a_tapped_fetcher(mm, scry):
     assert v["truly_tapped_copies"] == 4      # the four tapped rows above
 
 
-def test_verify_and_the_profiles_agree_on_every_front_face_land(mm, scry, profs):
-    """fetch-tapped/one predicate, both call sites, on a FRONT-FACE land
+def test_verify_and_the_profiles_agree_on_every_land(mm, scry):
+    """fetch-tapped/one predicate, both call sites, on EVERY land
 
-    Whatever the models score tapped, the header says is tapped. Two places
-    deciding the same thing from different reads is how the land and
-    accelerant restriction rules drifted apart (KNOWN_ISSUES.md #16).
+    Whatever the models score tapped, the header says is tapped, and whatever
+    they carry a condition for, the header prints it. Two places deciding the
+    same thing from different reads is how the land and accelerant restriction
+    rules drifted apart (KNOWN_ISSUES.md #16).
 
-    Named for what it checks and not for the invariant it would like to be.
-    `verify` classifies tapped-ness inside `if is_front_land(c)`, so an MDFC
-    LAND BACK is classified by neither list while build_land_profiles scores
-    it -- 35 of the 50 commander-legal ones enter tapped outright, and the
-    header omits every one. This fixture holds no MDFC, so written as a
-    universal ("every land") the case would assert a guarantee it cannot
-    reach, which is precisely what `profiles/fetch never tapped` did and why
-    this commit renames it. The gap is issue #30 and KNOWN_ISSUES.md #23;
-    when it closes, widen this case rather than adding a second one.
+    The MDFC pair is what makes "every" true: `verify` used to classify only
+    front-face lands, so a land BACK reached neither list while
+    build_land_profiles scored it (issue #30).
     """
-    v = mm.verify("Kenrith, the Returned King", {n: 1 for n in LANDS}, scry)
-    header = {n.lower() for n in v["truly_tapped"]}
-    model = {n for n, p in profs.items() if p["tapped"]}
-    assert header == model
+    deck = LANDS + MDFCS
+    v = mm.verify("Kenrith, the Returned King", {n: 1 for n in deck}, scry)
+    # Profiles are named in full, "a // b"; the header uses the deck's spelling.
+    model = {mm.front_name(p["name"]): p
+             for p in mm.build_land_profiles(deck, scry)}
+    assert {n.lower() for n in v["truly_tapped"]} == {
+        n for n, p in model.items() if p["tapped"]}
+    assert {(n.lower(), m) for n, m in v["conditional_tapped"]} == {
+        (n, p["cond_tap"]) for n, p in model.items() if p["cond_tap"]}
+
+
+# --- MDFC land backs -----------------------------------------------------
+def test_an_mdfc_land_back_is_classified_off_its_land_face(mm, scry):
+    """mdfc-tapped/one back in each list, and neither is a front-face land"""
+    v = mm.verify("Kenrith, the Returned King", {n: 1 for n in MDFCS}, scry)
+    assert v["truly_tapped"] == [TAPPED_BACK]
+    assert v["conditional_tapped"] == [(CONDITIONAL_BACK, "you may pay 3 life")]
+    # Classifying the back must not make the card a land slot: the front is
+    # still a spell and is still counted as one.
+    assert (v["lands"], v["mdfc_land_backs"], v["nonland"]) == (0, 2, 2)
+
+
+def test_a_commander_is_not_an_mdfc_land_back(mm, scry):
+    """mdfc-tapped/a commander's land back is not in the library
+
+    build_land_profiles is handed the deck minus its commanders, so counting
+    one here would put the header one land ahead of the models.
+    """
+    v = mm.verify(TAPPED_BACK, {"Forest": 1}, scry)
+    assert (v["mdfc_land_backs"], v["truly_tapped"]) == (0, [])
+
+
+@pytest.mark.parametrize("deck,header", [
+    (["Bad River", TAPPED_BACK, CONDITIONAL_BACK],
+     "21 front-face lands + 2 MDFC land-backs, 2 truly tapped, "
+     "1 of them MDFC land-back)"),
+    (["Bad River", CONDITIONAL_BACK],
+     "21 front-face lands + 1 MDFC land-backs, 1 truly tapped)"),
+], ids=["mdfc-tapped/the header says the count spans both",
+        "mdfc-tapped/no tapped back leaves the header alone"])
+def test_the_mana_header_says_what_it_counts(mm, scry, capsys, deck, header):
+    entries = {**{n: 1 for n in deck}, "Forest": 20}   # enough to draw from
+    mm.report_mana("Kenrith, the Returned King", entries, scry, 10, 10, reps=1)
+    assert header in capsys.readouterr().out
 
 
 # --- and it reaches a reported number -----------------------------------
