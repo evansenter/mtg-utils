@@ -8,7 +8,7 @@ a reported number was moved on purpose, with what moved written down beside it.
 The file's job does not end when the list empties. It exists because a finding
 that lives only in scrollback gets rediscovered — so a decision NOT to do
 something belongs here too, not in a commit message nobody greps. #13, #14,
-#18, #20, #22 and #24 are that shape, and #15 and #21 are the other one: a limitation that
+#18, #20, #22, #24 and #25 are that shape, and #15 and #21 are the other one: a limitation that
 was priced, kept, and later revisited deliberately, with the earlier entry left
 standing — #21 supersedes one row of #13's table and says so at the top of both.
 #17 carries a residual of the same kind inside an otherwise-fixed entry, with
@@ -1476,3 +1476,28 @@ Ten names, the whole Shadowmoor/Eventide cycle. It could be derived from the
 oracle shape, which would catch a future reprint-style filter, but the list is
 complete for every filter land printed and deriving it is a change to what a
 land profile says. Kept.
+
+---
+
+## 25. The 2026-12 audit: `--swap` hid its largest effects — CHANGED
+
+`compare_swap` joined the worst five colour lines of the deck before with the
+worst five after. A line the swap moved far enough to change rank was in only
+one of the two lists, so it was printed as "line only in the BASE deck, not
+compared" although both decks had measured it. The lines most likely to be
+dropped were the ones the swap moved most. A line is now shown when it is in
+the worst five on either side, and looked up in everything both sides measured.
+
+What moved: the `printers/swap.txt` snapshot only. Two "not compared" lines
+became rows (`T3 {G}{G}` 80.7 -> 84.0, `T1 {W}` 81.7 -> 80.7) and the count of
+lines went from 18 to 20. No figure already printed changed.
+
+The same audit made name comparison go through the front face in `--swap`,
+`--adds`, `--cuts`, `roster` and `contention`. No snapshot moved.
+
+### Left alone: "in any combination of" is read as one mana
+
+`cards.mana_amount` reads *"add three mana in any combination of {R} and/or
+{G}"* as 1. Reading it as 3 would credit Orcish Lumberjack, which sacrifices a
+Forest each time, with three mana every turn: a larger error in the direction
+this repo avoids. It needs the sacrifice priced first. Understates.

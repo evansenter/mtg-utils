@@ -485,7 +485,7 @@ def analyse_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None,
     # 5-tuple, so at reps=1 the ordering here is the ordering rows.sort()
     # produced before the spread was appended.
     rows.sort(key=lambda r: r[:5])
-    rows = rows[:5]
+    all_rows, rows = rows, rows[:5]
     if lines is None:
         lines, seen = [], set()
         for p, turn, mv, req, cards, sp in rows:
@@ -507,7 +507,8 @@ def analyse_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None,
     # An MDFC back is a land you can play, so it counts toward keepability.
     floor = opening_hand_floor(v["lands"] + v["mdfc_land_backs"], deck_size)
     return {"verify": v, "lands": lands, "accels": accels, "rituals": rituals,
-            "rows": rows, "lines": lines, "sim": res, "floor": floor,
+            "rows": rows, "all_rows": all_rows, "lines": lines, "sim": res,
+            "floor": floor,
             "sims": sims, "trials": trials, "seed": seed, "reps": reps,
             "turns": turns}
 
@@ -686,11 +687,17 @@ def compare_swap(cmdr, entries, scry, swaps, sims, trials, seed=17, reps=3,
     # already percentages and both end up in the same column of the same
     # report. Two adjacent numbers in different units is the bug this repo
     # already had once, with tapped-land counts against land counts.
-    base_rows = {(t, mv, req): (p * 100, sp * 100)
-                 for p, t, mv, req, _c, sp in base["rows"]}
-    after_rows = {(t, mv, req): (p * 100, sp * 100)
-                  for p, t, mv, req, _c, sp in after["rows"]}
-    cards = {(t, mv, req): c for p, t, mv, req, c, sp in base["rows"]}
+    #
+    # A line is shown when it is among the worst five on EITHER side, and
+    # looked up in every line both sides measured. Joining the two worst-fives
+    # instead dropped each line the swap moved far enough to change rank --
+    # the largest effects -- and reported it as absent from one deck.
+    shown = {r[1:4] for r in [*base["rows"], *after["rows"]]}
+    base_rows, after_rows = (
+        {(t, mv, req): (p * 100, sp * 100)
+         for p, t, mv, req, _c, sp in side["all_rows"]
+         if (t, mv, req) in shown} for side in (base, after))
+    cards = {(t, mv, req): c for p, t, mv, req, c, sp in base["all_rows"]}
     sources = []
     # `&` yields a SET, whose iteration order Python randomises per process,
     # so equal probabilities used to come out in a different order each run.
