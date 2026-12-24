@@ -7,8 +7,9 @@ import re
 
 from mtg_utils.cards import (COLOURS, MANA_SYMBOLS, BASIC_TYPE_COLOUR, enters_tapped,
                              enters_tapped_turn,
-                             fetch_targets, front, has_land_back, is_front_land,
-                             is_tapped_fetcher, land_face, mana_amount)
+                             fetch_targets, fetches_basic, front, has_land_back,
+                             is_basic, is_front_land, is_tapped_fetcher,
+                             land_face, mana_amount)
 
 FILTER_LANDS = {
     "mystic gate": "WU", "sunken ruins": "UB", "graven cairns": "BR",
@@ -271,12 +272,17 @@ def build_land_profiles(deck_names, scry):
             if ft:
                 kind = "fetch"
                 pm = set()
+                basic_only = fetches_basic(txt)
                 for n2 in deck_names:
                     c2 = scry.get(n2.lower())
                     if not c2:
                         continue
                     lf2 = land_face(c2)
                     if not lf2:
+                        continue
+                    # Bayou is a Swamp card but not a basic one, so Evolving
+                    # Wilds cannot find it and must not be paid its colours.
+                    if basic_only and not is_basic(lf2):
                         continue
                     tl = lf2.get("type_line", "").lower()
                     if any(t in tl for t, col in BASIC_TYPE_COLOUR.items() if col in ft):
