@@ -102,6 +102,12 @@ def write_deck(cmdr, entries, out_path, expect_adds=(), expect_cuts=(),
     return total
 
 
+# Scryfall set code -> the one Arena imports, where they differ. Scryfall's own
+# /sets records carry it as `arena_code`; on 2026-12-24 every other set where
+# the two differed was a paper or Magic Online one Arena never had.
+ARENA_SET_CODE = {"dom": "dar"}
+
+
 def write_arena_deck(cmdr, entries, out_path, printings, expect_adds=(),
                      expect_cuts=(), size=None, fmt=None):
     """Write an Arena import block, read it back, and assert what came back.
@@ -146,7 +152,8 @@ def write_arena_deck(cmdr, entries, out_path, printings, expect_adds=(),
                 f"every Arena printing of it may be illegal in "
                 f"{fspec['label']}.")
         p = printings[key]
-        return (f"{qty} {front_name(name)} ({str(p['set']).upper()}) "
+        code = ARENA_SET_CODE.get(p["set"], str(p["set"]))
+        return (f"{qty} {front_name(name)} ({code.upper()}) "
                 f"{p['collector_number']}")
 
     lines = ["Commander"] + [line(c, 1) for c in cmdrs] + ["", "Deck"]
