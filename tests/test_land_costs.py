@@ -46,6 +46,9 @@ def test_a_land_that_spends_counters_is_unchanged(scry):
     (["Watery Grave"], True),             # an Island Swamp: neither type named
     (["Mountain"], False),
     (["Island", "Steam Vents"], False),   # a nonbasic Mountain counts
+    (["Dryad of the Ilysian Grove"], False),   # lands are every basic type
+    (["Realmwright"], False),                  # lands are the chosen type
+    (["Multiversal Passage"], False),          # is itself the chosen type
 ])
 def test_a_type_condition_reads_the_rest_of_the_deck(others, tapped, scry):
     # "unless you control a Mountain or a Forest"

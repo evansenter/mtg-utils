@@ -197,12 +197,17 @@ TYPE_CONDITION = re.compile(
     rf"unless you control an? ({_BASIC_TYPES})(?: or an? ({_BASIC_TYPES}))?\.")
 
 
+# Any card, land or not, that can hand a land a type its type line lacks:
+# Dryad of the Ilysian Grove, Realmwright, Multiversal Passage.
+GRANTS_TYPE = re.compile(r"every basic land type|choose a basic land type")
+
+
 def never_untapped(face, name, deck_names, scry):
-    """True when no OTHER land in the deck has a type this land asks for.
+    """True when nothing else in the deck supplies a type this land asks for.
 
     Mistrise Village in a mono-blue deck always enters tapped, and reading the
     wording alone called it conditional, which both models score as untapped.
-    A deck with even one such land keeps the conditional reading: how often it
+    A deck with even one such card keeps the conditional reading: how often it
     is in play is not priced, the same as any checkland.
     """
     m = TYPE_CONDITION.search((face.get("oracle_text") or "").lower())
@@ -210,8 +215,14 @@ def never_untapped(face, name, deck_names, scry):
         return False
     wanted = [t for t in m.groups() if t]
     for other in deck_names:
-        lf = land_face(scry.get(other.lower()) or {})
-        if not lf or other.lower() == name.lower():
+        card = scry.get(other.lower())
+        if not card or other.lower() == name.lower():
+            continue
+        if any(GRANTS_TYPE.search((f.get("oracle_text") or "").lower())
+               for f in faces(card)):
+            return False
+        lf = land_face(card)
+        if not lf:
             continue
         types = (lf.get("type_line") or "").lower()
         txt = (lf.get("oracle_text") or "").lower()
