@@ -5,6 +5,7 @@ import sys
 import time
 
 from mtg_utils import __doc__ as _BANNER
+from mtg_utils.analysis import named_lines
 from mtg_utils.castability import PLAYSIM_MAX_TURNS, PLAYSIM_TURNS
 from mtg_utils.decklist import (flat, parse_swaps, read_decklist,
                                 split_names, write_arena_deck, write_deck)
@@ -151,6 +152,10 @@ def main():
                          f"(default {PLAYSIM_TURNS}, at most "
                          f"{PLAYSIM_MAX_TURNS}); a line landing later is not "
                          f"measured")
+    ap.add_argument("--lines", default="",
+                    help="mana: also measure these cards in the play "
+                         "simulation, each at its own turn beside its "
+                         "baseline, 'A;B'; same separator rule as --adds")
     # One spelling, no alias. argparse renders an aliased option differently
     # on 3.13 ("--colours, --colors COLOURS") than on 3.11 and 3.12
     # ("--colours COLOURS, --colors COLOURS"), and `--help` is one snapshot
@@ -220,11 +225,18 @@ def main():
     if nf:
         print("SCRYFALL NOT FOUND (front-face names only!):", nf)
 
+    # Resolved before anything prints, for the same reason --turns is checked
+    # early: under `audit` a refused name would otherwise surface after a
+    # verify block that reads like a normal run.
+    extra_lines = (named_lines(split_names(a.lines), cmdr, entries, scry, a.turns)
+                   if a.cmd in ("mana", "audit") else ())
+
     if a.cmd in ("verify", "audit"):
         report_verify(cmdr, entries, scry, a.fmt, size)
     if a.cmd in ("mana", "audit"):
         report_mana(cmdr, entries, scry, a.sims, a.trials, a.seed,
-                    reps=a.reps, turns=a.turns, fmt=a.fmt, jobs=a.jobs)
+                    reps=a.reps, turns=a.turns, fmt=a.fmt, jobs=a.jobs,
+                    extra_lines=extra_lines)
     if a.cmd == "skeleton":
         report_skeleton(cmdr, entries, scry)
     if a.cmd == "primer":

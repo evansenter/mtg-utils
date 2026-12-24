@@ -6,7 +6,8 @@ import re
 from mtg_utils.cards import (enters_tapped_turn, front,
                              front_name, has_land_back,
                              is_front_land, is_tapped_fetcher, land_face)
-from mtg_utils.castability import (PLAYSIM_TURNS, at_least_in_draw, castable_faces,
+from mtg_utils.castability import (PLAYSIM_MAX_TURNS, PLAYSIM_TURNS,
+                                   at_least_in_draw, castable_faces,
                                    pips_from_cost, playsim_report, probability)
 from mtg_utils.decklist import apply_swaps, as_cmdrs, flat
 from mtg_utils.formats import says_illegal
@@ -235,6 +236,57 @@ def commander_lines(cmdr, scry):
     return out
 
 
+def named_lines(wanted, cmdr, entries, scry, turns=PLAYSIM_TURNS):
+    """Play-sim lines for cards the caller names, one per castable face.
+
+    The worst-lines table prints five pip requirements and one card each, so
+    the worst colour fault in a deck can belong to a card it never mentions.
+    This is how to ask about that card directly (issue #27).
+
+    Every name either becomes a line or RAISES. A card quietly left out gives
+    a report that looks like the answer and is not, which is the failure this
+    exists to fix.
+    """
+    in_deck = {front_name(n).lower(): n for n in flat(cmdr, entries)}
+    lines = []
+    for name in wanted:
+        n = in_deck.get(front_name(name).lower())
+        if n is None:
+            raise SystemExit(
+                f"--lines: {name!r} is not in the deck. Separate names with "
+                f"';', and give a lone name containing a comma a trailing one.")
+        c = scry.get(n.lower())
+        if not c:
+            raise SystemExit(f"--lines: no Scryfall entry for {n!r}, so its "
+                             f"cost is unknown.")
+        if is_front_land(c):
+            raise SystemExit(f"--lines: {n!r} is a land. It is played, not "
+                             f"cast, so it has no line to measure.")
+        for label, cost, mv in castable_faces(c):
+            req = pips_from_cost(cost)
+            turn = max(mv, len(req), 1)
+            if turn > turns:
+                raise SystemExit(
+                    f"--lines: {label} comes down on turn {turn}, and the play "
+                    f"simulation stops at turn {turns}, so there is no figure "
+                    f"to print for it. --turns moves that, up to "
+                    f"{PLAYSIM_MAX_TURNS}.")
+            if mv < turn:
+                # A free spell is "castable" in every game, including those
+                # with no mana on turn one, so its line would print above the
+                # baseline it is supposed to be a subset of.
+                raise SystemExit(f"--lines: {label} has mana value {mv}, so "
+                                 f"there is no mana to measure.")
+            # Both halves of an MDFC overflow the label column. Shortened for
+            # these only: they are never worst lines, so the label cannot stop
+            # matching one that is already in the table.
+            if has_land_back(c):
+                label = front_name(label)
+            lines.append((f"{label} T{turn}", mv,
+                          "".join("{%s}" % x for x in req)))
+    return lines
+
+
 # ============================================================ Monte Carlo noise
 def split_budget(total, reps):
     """Divide a Monte Carlo budget across replicates, preserving the total.
@@ -371,7 +423,7 @@ def opening_hand_floor(lands, deck_size, hand=7):
 
 
 def analyse_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None,
-                 reps=3, turns=PLAYSIM_TURNS, jobs=1):
+                 reps=3, turns=PLAYSIM_TURNS, jobs=1, extra_lines=()):
     """The whole section 6 measurement, as data. report_mana only prints it.
 
     `sims` and `trials` are totals across `reps` replicates -- see
@@ -381,6 +433,9 @@ def analyse_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None,
     cannot hold different ones: a candidate row this allowed through that the
     simulation would not measure becomes a line silently missing from the
     table beside it.
+
+    `extra_lines` (see named_lines) are measured after the chosen ones, out of
+    the same simulated games, so adding one moves no other figure.
     """
     ncmdr = len(as_cmdrs(cmdr))
     names = flat(cmdr, entries)[ncmdr:]
@@ -432,6 +487,14 @@ def analyse_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None,
             lines.append((f"{cards[0]} T{turn}", mv,
                           "".join("{%s}" % x for x in req)))
         lines += commander_lines(cmdr, scry)
+    # Results are keyed by label. A named card that is already a worst line,
+    # or named twice, has the same label and needs no second row.
+    have = {label for label, _mv, _pips in lines}
+    lines = list(lines)
+    for line in extra_lines:
+        if line[0] not in have:
+            have.add(line[0])
+            lines.append(line)
     res = replicate_playsim(lands, accels, deck_size, lines, trials, seed, reps,
                             turns=turns, rituals=rituals, jobs=jobs)
     # An MDFC back is a land you can play, so it counts toward keepability.

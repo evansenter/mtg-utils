@@ -27,7 +27,7 @@ def _reps(n):
 
 
 def report_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None, reps=3,
-                turns=PLAYSIM_TURNS, fmt=None, jobs=1):
+                turns=PLAYSIM_TURNS, fmt=None, jobs=1, extra_lines=()):
     """The two models, side by side. analyse_mana measures; this formats.
 
     `turns` is the horizon both models are held to. `fmt` decides nothing that
@@ -35,7 +35,7 @@ def report_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None, reps=3,
     against, which is a fact about the format and not about the deck.
     """
     a = analyse_mana(cmdr, entries, scry, sims, trials, seed, lines, reps,
-                     turns, jobs)
+                     turns, jobs, extra_lines)
     # Everything is unpacked HERE, before the play-simulation loop below
     # rebinds `a` to a percentage. Reading a["floor"] after that loop gets a
     # float and a TypeError several lines from the cause.
