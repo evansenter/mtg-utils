@@ -305,8 +305,12 @@ gate the mana models use.
 
 ```
 python3 mana_model.py ceiling deck.txt --rec-cache edhrec.json --bar 65
-python3 mana_model.py ceiling deck.txt --cedh          # edhtop16 instead
+python3 mana_model.py ceiling deck.txt --cedh          # edhtop16 instead, cache only
 ```
+
+**`--cedh` works only from an existing `--rec-cache`.** edhtop16 stopped
+accepting queries from outside its own site in late 2026. For any commander not
+already cached, `ceiling` and `floor` stop and say so.
 
 Which cards above the inclusion bar for this commander are **not** in the list,
 whether they are already owned, and what the rest cost. **Network** on a cache
@@ -483,7 +487,7 @@ Two rules the column follows:
 ```
 python3 mana_model.py floor deck.txt --rec-cache edhrec.json
 python3 mana_model.py floor deck.txt --bar 40 --sort=synergy
-python3 mana_model.py floor deck.txt --cedh          # edhtop16 instead
+python3 mana_model.py floor deck.txt --cedh          # edhtop16 instead, cache only
 ```
 
 `ceiling` prices an **addition**. Nothing here priced a **cut**, so every cut

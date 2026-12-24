@@ -118,7 +118,9 @@ def main():
     ap.add_argument("--rec-cache", default="edhrec.json",
                     help="ceiling/floor: on-disk cache for EDHREC / edhtop16 pages")
     ap.add_argument("--cedh", action="store_true",
-                    help="ceiling/floor: use edhtop16 tournament data instead of EDHREC")
+                    help="ceiling/floor: use edhtop16 tournament data instead of "
+                         "EDHREC. edhtop16 no longer accepts outside queries, "
+                         "so this works only from an existing --rec-cache")
     ap.add_argument("--bar", type=float, default=50.0,
                     help="ceiling: inclusion %% above which a missing card is "
                          "reported; floor: the same line, read the other way "
