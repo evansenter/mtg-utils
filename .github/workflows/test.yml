@@ -1,7 +1,10 @@
 name: tests
 
 on:
+  # Pushes to a PR branch are already covered by pull_request; without the
+  # filter every such commit ran the whole matrix twice.
   push:
+    branches: [main]
   pull_request:
 
 jobs:
@@ -10,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
 
     steps:
       - uses: actions/checkout@v4

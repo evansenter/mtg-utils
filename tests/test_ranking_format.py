@@ -14,12 +14,10 @@ cannot be registered. `floor` says it too and drops nothing, because every card
 it ranks is already in the list -- what the format changes there is what the
 figures MEAN.
 """
-import json
-import os
 
 import pytest
 
-from conftest import FIXTURES, card, patch_everywhere
+from conftest import card, patch_everywhere
 
 # EDHREC's own header, verbatim from ceiling.rec.json's shape.
 SOL_RING = card(name="Sol Ring", type_line="Artifact",
