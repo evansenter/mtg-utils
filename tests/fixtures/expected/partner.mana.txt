@@ -1,5 +1,6 @@
 
 === MANA BASE (38 front-face lands + 1 MDFC land-backs, 0 truly tapped) ===
+  conditional, not counted: Agadeem's Awakening   [you may pay 3 life]
   conditional, not counted: Breeding Pool   [you may pay 2 life]
   conditional, not counted: Godless Shrine   [you may pay 2 life]
   conditional, not counted: Hallowed Fountain   [you may pay 2 life]

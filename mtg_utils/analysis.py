@@ -36,10 +36,10 @@ def verify(cmdr, entries, scry, fmt=None):
     for cn in cmdrs:
         if scry.get(cn.lower()):
             ident |= set(scry[cn.lower()]["color_identity"])
-    lands = nonland = 0
+    lands = nonland = mdfc = 0
     mv_sum = 0.0
     truly, cond, turn_tap = [], [], []
-    truly_n = cond_n = turn_n = 0
+    truly_n = truly_back_n = cond_n = turn_n = 0
     for n, q in list(entries.items()) + [(cn, 1) for cn in cmdrs]:
         c = scry.get(n.lower())
         if not c:
@@ -50,8 +50,22 @@ def verify(cmdr, entries, scry, fmt=None):
             ci_bad.append((n, "".join(c["color_identity"])))
         if c.get("game_changer"):
             gc.append(n)
+        # An MDFC land back is classified with the front-face lands, because
+        # build_land_profiles scores it off the same face: 35 of the 50
+        # commander-legal ones enter tapped outright, and this header called
+        # every one of them untapped (KNOWN_ISSUES.md #23). You may cast the
+        # front instead, but both models already count the back as a land you
+        # play, so its tapped-ness is read the same way. A commander's back is
+        # left out: it is not in the library and no profile is built for it.
+        back = n not in cmdrs and has_land_back(c)
         if is_front_land(c):
             lands += q
+        elif n not in cmdrs:
+            nonland += q
+            mv_sum += float(front(c, "cmc", 0) or 0) * q
+        if back:
+            mdfc += q
+        if is_front_land(c) or back:
             lf = land_face(c)
             t, cm, tfrom = enters_tapped_turn(lf, c)
             # Evolving Wilds does not enter tapped -- the basic it fetches
@@ -62,15 +76,6 @@ def verify(cmdr, entries, scry, fmt=None):
             # two have to agree; one predicate, both call sites. A tapped fetcher
             # carries no turn clause, so `tfrom` stays None and it lands in
             # the truly-tapped bucket below, not the turn-conditional one.
-            #
-            # They agree on FRONT-FACE lands only, and the limit is this `if`
-            # rather than the predicate: an MDFC land back never reaches here,
-            # so it lands in neither list while build_land_profiles scores it
-            # off the same face. 35 of the 50 commander-legal ones enter
-            # tapped outright. Closing that moves three golden snapshots --
-            # the conditional MDFCs in the fixtures would start printing a
-            # "conditional, not counted" line each -- so it is issue #30 and
-            # its own commit, not a quiet widening of this one.
             t = t or is_tapped_fetcher(lf, c)
             # The name is listed once; the COUNT is by quantity, so it is in
             # the same units as `lands` beside it in the header. They coincide
@@ -88,21 +93,22 @@ def verify(cmdr, entries, scry, fmt=None):
             elif t:
                 truly.append(n)
                 truly_n += q
+                truly_back_n += q if back else 0
             elif cm:
                 cond.append((n, cm))
                 cond_n += q
-        elif n not in cmdrs:
-            nonland += q
-            mv_sum += float(front(c, "cmc", 0) or 0) * q
-    mdfc = sum(q for n, q in entries.items()
-               if scry.get(n.lower()) and has_land_back(scry[n.lower()]))
     return {"total": total, "lands": lands, "mdfc_land_backs": mdfc,
             "nonland": nonland, "avg_mv": mv_sum / nonland if nonland else 0,
             "game_changers": sorted(gc), "illegal": illegal,
             "ci_violations": ci_bad, "truly_tapped": truly,
             "conditional_tapped": cond,
             "turn_tapped": turn_tap,
-            "truly_tapped_copies": truly_n, "conditional_tapped_copies": cond_n,
+            "truly_tapped_copies": truly_n,
+            # How many of those copies are MDFC land backs. The header prints
+            # the front-face and MDFC counts as disjoint numbers, so a tapped
+            # count spanning both has to be able to say so.
+            "truly_tapped_mdfc_copies": truly_back_n,
+            "conditional_tapped_copies": cond_n,
             "turn_tapped_copies": turn_n}
 
 

@@ -200,6 +200,10 @@ anything in between is a signal to look at the deck by hand rather than guess.
 - **Conditional on a choice or board state** — shocklands (pay 2), The Black
   Gate and the Zendikar-style MDFC land backs (pay **3**), checklands.
 
+An MDFC land back is classified the same way off its land face. Most of them
+(Bala Ged Sanctuary) always enter tapped, so the `truly tapped` count in the
+`mana` header covers them and says how many of it they are.
+
 A fourth shape is not the land entering tapped at all: **a fetchland whose
 fetch arrives tapped**. Evolving Wilds and Terramorphic Expanse produce no mana
 of their own and hand you a tapped basic, so the turn you play one you have
