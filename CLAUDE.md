@@ -399,7 +399,7 @@ test that wants a canned response patches `subprocess.run` itself.
   That reads as "the test didn't catch it" and can get a perfectly good test
   rewritten. A test that passes the moment it is written has not been shown to
   test anything. Watch for the shapes that can never fail: a canary the rule
-  doesn't apply to (basic lands have no colour identity), a substring that still
+  doesn't apply to (a colourless card can't violate colour identity), a substring that still
   matches with the code removed, a case that only reads its own fixture, and a
   check that only ever asserts an empty result. Assert the positive case, not
   only the absence.
