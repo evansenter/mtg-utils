@@ -6,8 +6,8 @@ usage: mana_model.py [-h] [--cache CACHE] [--sims SIMS] [--trials TRIALS]
                      [--cedh] [--bar BAR] [--no-combos]
                      [--sort {inclusion,synergy}] [--primer PRIMER]
                      [--swap SWAP] [--format {brawl,commander,standardbrawl}]
-                     [--arena] [--turns TURNS] [--colours COLOURS]
-                     [--size SIZE]
+                     [--arena] [--turns TURNS] [--lines LINES]
+                     [--colours COLOURS] [--size SIZE]
                      {fetch,verify,mana,variants,combos,own,contention,moxfield,write,audit,roster,diff,selftest,calibrate,ceiling,floor,skeleton,primer}
                      [target]
 
@@ -129,6 +129,9 @@ options:
                         buy list; write: emit an Arena import block
   --turns TURNS         mana: how far the play simulation runs (default 7, at
                         most 12); a line landing later is not measured
+  --lines LINES         mana: also measure these cards in the play simulation,
+                        each at its own turn beside its baseline, 'A;B'; same
+                        separator rule as --adds
   --colours COLOURS     roster: walk these colours instead of the commander's
                         whole identity, e.g. --colours BRG; narrows only,
                         never widens

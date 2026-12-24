@@ -285,8 +285,8 @@ live with their consumer rather than in a shared constants module.
 do not change or disappear — anything already in use keeps working. Adding a
 subcommand or a flag is fine and has happened (`ceiling`; `--reps`, `--seed`,
 `--swap`, `--rec-cache`, `--cedh`, `--bar`, `--format`, `--size`, `--colours`,
-`--turns`, `--arena`, `--arena-cache`), and costs one `--help` snapshot.
-Renaming or removing one is not.
+`--turns`, `--arena`, `--arena-cache`, `--lines`), and costs one `--help`
+snapshot. Renaming or removing one is not.
 
 A flag that changes DEFAULT behaviour is a different thing from a flag that
 adds a mode, and none of the ones above does: every one defaults to what the

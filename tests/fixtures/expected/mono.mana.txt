@@ -1,6 +1,7 @@
 
 === MANA BASE (35 front-face lands + 1 MDFC land-backs, 1 truly tapped) ===
   conditional, not counted: Castle Embereth   [unless you control a]
+  conditional, not counted: Shatterskull Smashing   [you may pay 3 life]
   TRULY TAPPED: Path of Ancestry
   accelerants counted: 18  (restricted, excluded: fíli and kíli, joyous, mox opal)
   rituals counted, play simulation only (net burst): seething song +2

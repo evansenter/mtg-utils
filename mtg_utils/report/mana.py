@@ -27,7 +27,7 @@ def _reps(n):
 
 
 def report_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None, reps=3,
-                turns=PLAYSIM_TURNS, fmt=None, jobs=1):
+                turns=PLAYSIM_TURNS, fmt=None, jobs=1, extra_lines=()):
     """The two models, side by side. analyse_mana measures; this formats.
 
     `turns` is the horizon both models are held to. `fmt` decides nothing that
@@ -35,7 +35,7 @@ def report_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None, reps=3,
     against, which is a fact about the format and not about the deck.
     """
     a = analyse_mana(cmdr, entries, scry, sims, trials, seed, lines, reps,
-                     turns, jobs)
+                     turns, jobs, extra_lines)
     # Everything is unpacked HERE, before the play-simulation loop below
     # rebinds `a` to a percentage. Reading a["floor"] after that loop gets a
     # float and a TypeError several lines from the cause.
@@ -43,9 +43,15 @@ def report_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None, reps=3,
                                           a["lines"], a["sim"], a["floor"])
     rituals = a["rituals"]
 
+    # The two land counts are disjoint and the tapped count spans both, so the
+    # MDFC share is named when there is one. Printed only then: a deck with no
+    # tapped land back keeps the header it always had.
+    backs = v["truly_tapped_mdfc_copies"]
+    of_which = (f", {backs} of them MDFC land-back{'' if backs == 1 else 's'}"
+                if backs else "")
     print(f"\n=== MANA BASE ({v['lands']} front-face lands"
           f" + {v['mdfc_land_backs']} MDFC land-backs, "
-          f"{v['truly_tapped_copies']} truly tapped) ===")
+          f"{v['truly_tapped_copies']} truly tapped{of_which}) ===")
     for n, m in v["conditional_tapped"]:
         print(f"  conditional, not counted: {n}   [{m}]")
     # The third class, printed between the other two because that is where it

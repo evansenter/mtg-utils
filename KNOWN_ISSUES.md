@@ -1378,33 +1378,38 @@ suite is blind to a card shape it contains no card of.
   for the early turns the models weigh hardest and an understatement from
   about turn five. The alternative is not "model it properly" but "guess", and
   guessing is what moved a commander figure five points once already.
-- **`fetch_targets` matches a basic TYPE, not a basic CARD.** *"Search your
-  library for a Swamp or Forest card"* really can find Bayou, so scanning the
-  deck for a matching type line is right for Verdant Catacombs. It is wrong
-  for Evolving Wilds, which can only find an actual basic, and today it
-  usually returns the same colour set anyway because a deck's basics cover the
-  colours its typed duals do. It bites the moment a deck runs typed duals in a
-  colour it has no basic of. Not fixed here: it would move land colours on
-  real decks and belongs in its own commit with the diff shown. The
-  `fetchland` fixture deliberately contains no typed nonbasic, so no case here
-  depends on which way it goes.
+- **`fetch_targets` matches a basic TYPE, not a basic CARD — since CHANGED
+  (issue #29), the number moved on purpose.** *"Search your library for a
+  Swamp or Forest card"* really can find Bayou, so scanning the deck for a
+  matching type line is right for Verdant Catacombs. It was wrong for every
+  fetch that says *basic*, which was paid the colours of the deck's typed
+  duals too. `fetches_basic` now gates the scan on the wording. The issue
+  proposed gating on *"basic land card"*; that misses the Streets of New
+  Capenna cycle (*"a basic Swamp, Mountain, or Forest card"*), and matching
+  the found land on a `Basic Land` prefix misses snow-covered basics, so
+  neither is what was done. What moved: any deck with such a fetch and a typed
+  dual making a colour its reachable basics do not, always downward. No
+  committed snapshot, which shows only that the five decks are blind to it.
+  Of 33 EDHREC average decks checked on 2026-12-24 one moved, by up to 0.8
+  points on a `{G}{G}` line in the sources model. `basicfetch.scry.json`
+  holds the cases.
 - **A fetch still costs nothing to crack.** No life, no shuffle, no card. That
   has always been true and is not what this entry changed.
-- **The header agrees with the models on FRONT-FACE lands only.** Found in
-  review of this change, and it is the limit of the promise the entry above
-  makes. `verify` classifies tapped-ness inside `if is_front_land(c)`, so an
-  MDFC land back reaches neither list, while `build_land_profiles` scores it
-  off the same face -- and **35 of the 50 commander-legal MDFC land backs
-  enter tapped outright**, against the 15 that pay 3 life. The comment in
-  `cards.py` saying "the whole Zendikar MDFC land-back cycle pays 3" is true
-  of the cycle it was written about and was read, wrongly, as covering the
-  class. Every MDFC in the five fixtures is one of the 15 (Brawl runs none), which is why the
-  number agrees on everything committed. Not fixed here because it moves three
-  golden snapshots -- the conditional MDFCs would each start printing a
-  `conditional, not counted:` line -- and because it forces two decisions the
-  header's own sentence has to answer: whether `truly tapped` counts a class
-  the two numbers before it exclude, and whether a face you may simply not
-  play should be priced at all. Issue #30 has both, with the fixture it needs.
+- **The header agreed with the models on FRONT-FACE lands only — since
+  CHANGED (issue #30).** `verify` classified tapped-ness inside `if
+  is_front_land(c)`, so an MDFC land back reached neither list while
+  `build_land_profiles` scored it off the same face: **35 of the 50
+  commander-legal MDFC land backs enter tapped outright**, and the header
+  called every one untapped. It now classifies the back too. No model figure
+  moves; the models always had it right. Two decisions, both deliberate:
+  `truly tapped` counts across both land counts beside it and says how many
+  are land backs when any are (`4 truly tapped, 1 of them MDFC land-back`),
+  and a back you might never play is counted anyway, because both models
+  already count it as a land you play. What moved: `mana` on `mono`, `multi`
+  and `partner` gained a `conditional, not counted:` line per MDFC (all of
+  them the pay-3-life kind), `colourless` and `brawl` run none and are
+  byte-identical, and the `tap` column in `calibrate` now includes tapped land
+  backs. No fixture deck runs a tapped one, so `mdfc.scry.json` holds the case.
 
 ---
 
