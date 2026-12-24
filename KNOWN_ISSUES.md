@@ -1390,21 +1390,21 @@ suite is blind to a card shape it contains no card of.
   depends on which way it goes.
 - **A fetch still costs nothing to crack.** No life, no shuffle, no card. That
   has always been true and is not what this entry changed.
-- **The header agrees with the models on FRONT-FACE lands only.** Found in
-  review of this change, and it is the limit of the promise the entry above
-  makes. `verify` classifies tapped-ness inside `if is_front_land(c)`, so an
-  MDFC land back reaches neither list, while `build_land_profiles` scores it
-  off the same face -- and **35 of the 50 commander-legal MDFC land backs
-  enter tapped outright**, against the 15 that pay 3 life. The comment in
-  `cards.py` saying "the whole Zendikar MDFC land-back cycle pays 3" is true
-  of the cycle it was written about and was read, wrongly, as covering the
-  class. Every MDFC in the five fixtures is one of the 15 (Brawl runs none), which is why the
-  number agrees on everything committed. Not fixed here because it moves three
-  golden snapshots -- the conditional MDFCs would each start printing a
-  `conditional, not counted:` line -- and because it forces two decisions the
-  header's own sentence has to answer: whether `truly tapped` counts a class
-  the two numbers before it exclude, and whether a face you may simply not
-  play should be priced at all. Issue #30 has both, with the fixture it needs.
+- **The header agreed with the models on FRONT-FACE lands only — since
+  CHANGED (issue #30).** `verify` classified tapped-ness inside `if
+  is_front_land(c)`, so an MDFC land back reached neither list while
+  `build_land_profiles` scored it off the same face: **35 of the 50
+  commander-legal MDFC land backs enter tapped outright**, and the header
+  called every one untapped. It now classifies the back too. No model figure
+  moves; the models always had it right. Two decisions, both deliberate:
+  `truly tapped` counts across both land counts beside it and says how many
+  are land backs when any are (`4 truly tapped, 1 of them MDFC land-back`),
+  and a back you might never play is counted anyway, because both models
+  already count it as a land you play. What moved: `mana` on `mono`, `multi`
+  and `partner` gained a `conditional, not counted:` line per MDFC (all of
+  them the pay-3-life kind), `colourless` and `brawl` run none and are
+  byte-identical, and the `tap` column in `calibrate` now includes tapped land
+  backs. No fixture deck runs a tapped one, so `mdfc.scry.json` holds the case.
 
 ---
 

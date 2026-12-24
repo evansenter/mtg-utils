@@ -28,6 +28,7 @@ the one thing the golden suite exists to make impossible.
 | `ceiling.lands.scry.json` | Real Scryfall records for those seven — a **projection**, kept for their type lines |
 | `roster_brg.scry.json` | Whole Scryfall records for Ziatora's Proving Ground and Savage Lands, captured 2026-09-26 — the two BRG cycle members `roster --colours=BRG` looks up that `brawl.scry.json` never held |
 | `fetchland.scry.json` | Whole Scryfall records for the fetch family, captured 2026-08-17 — every way a "search your library for a land" clause can behave |
+| `mdfc.scry.json` | Whole Scryfall records for two MDFC land backs, captured 2026-12-24 — Bala Ged Recovery, whose land always enters tapped, and Sink into Stupor, whose land asks for 3 life. Every MDFC in the five decks is the second kind |
 
 ## The `fetchland` fixture
 

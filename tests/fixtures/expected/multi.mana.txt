@@ -1,8 +1,11 @@
 
 === MANA BASE (37 front-face lands + 3 MDFC land-backs, 3 truly tapped) ===
+  conditional, not counted: Agadeem's Awakening   [you may pay 3 life]
   conditional, not counted: Breeding Pool   [you may pay 2 life]
   conditional, not counted: Morphic Pool   [unless you have two or more opponents]
   conditional, not counted: Overgrown Tomb   [you may pay 2 life]
+  conditional, not counted: Sea Gate Restoration   [you may pay 3 life]
+  conditional, not counted: Turntimber Symbiosis   [you may pay 3 life]
   conditional, not counted: Undergrowth Stadium   [unless you have two or more opponents]
   conditional, not counted: Watery Grave   [you may pay 2 life]
   TRULY TAPPED: Golgari Rot Farm
