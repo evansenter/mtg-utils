@@ -1,6 +1,12 @@
 """edhtop16: cEDH tournament inclusion, counted from returned entries.
 
-GraphQL at https://edhtop16.com/api/graphql. Three things worth encoding:
+GraphQL at https://edhtop16.com/api/graphql, which has been closed to outside
+queries since late 2026: it answers only the queries its own site has saved,
+though its llms.txt still describes a public API. Reusing the site's saved
+queries would be working around that, so `edhtop16_fetch` stops and says so.
+An entry already in the cache is still read.
+
+Three things worth encoding:
 
 **Commander names must be JSON-encoded, not string-escaped.** Names carry
 apostrophes (`Kraum, Ludevic's Opus`), and hand-built backslash escaping
@@ -52,6 +58,22 @@ def edhtop16_commander_name(cmdr):
     return " / ".join(sorted(names))
 
 
+def _refusal(errors):
+    """The message for a GraphQL error, naming the closed API when it is that.
+
+    "Only persisted queries are allowed" is their wording for "not from
+    outside our site". Passed through raw it reads as a bug in this tool's
+    query, and nothing the user changes about the deck or the flags fixes it.
+    """
+    if "persisted quer" in str(errors).lower():
+        return ("edhtop16 no longer accepts queries from outside its own "
+                "site, so --cedh has no tournament data for this commander. "
+                "Drop --cedh to use EDHREC, which counts all Commander decks "
+                "rather than tournament entries. Commanders already in your "
+                "--rec-cache still work with --cedh.")
+    return f"edhtop16 GraphQL error: {errors}"
+
+
 def edhtop16_fetch(name, cache_path=None, first=100):
     """Fetch tournament entries for a commander, memoised on disk by name.
 
@@ -81,7 +103,7 @@ def edhtop16_fetch(name, cache_path=None, first=100):
         except Exception:
             time.sleep(1); continue
         if d.get("errors"):
-            raise SystemExit(f"edhtop16 GraphQL error: {d['errors']}")
+            raise SystemExit(_refusal(d["errors"]))
         data = (d.get("data") or {}).get("commander")
         break
     if data is None:

@@ -82,7 +82,7 @@ python3 mana_model.py audit deck.txt --cache scry.json
 python3 mana_model.py mana tests/fixtures/multi.txt --cache tests/fixtures/multi.scry.json
 python3 mana_model.py variants deck.txt --swap="Clifftop Retreat->Rugged Prairie"
 python3 mana_model.py skeleton deck.txt --cache scry.json
-python3 mana_model.py ceiling deck.txt --bar 65      # network; --cedh for edhtop16
+python3 mana_model.py ceiling deck.txt --bar 65      # network; --cedh reads cache only
 python3 mana_model.py floor deck.txt --bar 50        # network; ceiling's inverse
 python3 -m mtg_utils --help              # equivalent entry point
 
@@ -494,6 +494,8 @@ test that wants a canned response patches `subprocess.run` itself.
   commanders have. A partner pair is ONE commander there, `" / "`-joined and
   sorted; querying one half returns a commander with zero entries, which reads
   as "no cEDH data" rather than "wrong name".
+- **edhtop16's API is closed to outside queries**, though its llms.txt still
+  calls it public. Do not replay the site's own saved queries to get around it.
 - **Do not reformat wholesale.** A repo-wide formatter run buries the real diff.
   If you want formatting, it is its own commit and you say so.
 - **Comments that explain why a line exists usually name a bug it prevents.**
