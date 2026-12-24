@@ -173,7 +173,8 @@ def main():
                          "commanders; defaults to the --format's size")
     ap.add_argument("--bracket", type=int, choices=[1, 2, 3, 4, 5], default=None,
                     help="verify: the official bracket this deck is meant "
-                         "for; exits 2 when its Game Changers rule that out")
+                         "for; exits 2 when its Game Changers rule that out "
+                         "or a card is not found")
     ap.add_argument("--page", choices=EDHREC_PAGES, default=None,
                     help="ceiling/floor: read EDHREC's page for one bracket, "
                          "by EDHREC's own label, instead of all decks")
@@ -248,7 +249,10 @@ def main():
     if a.cmd in ("verify", "audit"):
         v = report_verify(cmdr, entries, scry, a.fmt, size, a.bracket)
         # `audit` goes on to its other reports and always exits 0.
-        if a.cmd == "verify" and a.bracket and v["bracket_floor"] > a.bracket:
+        # A card nobody could look up might be a Game Changer, so a list
+        # holding one has not been shown to fit.
+        if a.cmd == "verify" and a.bracket and (
+                v["bracket_floor"] > a.bracket or v["not_found"]):
             sys.exit(2)
     if a.cmd in ("mana", "audit"):
         report_mana(cmdr, entries, scry, a.sims, a.trials, a.seed,

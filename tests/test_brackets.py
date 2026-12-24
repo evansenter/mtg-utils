@@ -142,3 +142,48 @@ def test_a_redirect_keeps_the_page(mm, monkeypatch):
 def test_flags_that_contradict_are_refused(monkeypatch, argv, why, capsys):
     assert _exit_code(monkeypatch, *argv) == 2
     assert why in capsys.readouterr().err
+
+
+# --- caches older than the rules, and cards nobody could look up --------
+def test_every_card_the_update_added_is_caught_in_an_old_cache(mm):
+    v = _verify(mm, "Mana Drain", "Entomb", unflagged=("Mana Drain", "Entomb"))
+    assert v["stale_game_changers"] == ["Entomb", "Mana Drain"]
+    assert v["bracket_floor"] == 3
+
+
+def test_a_card_the_update_removed_is_not_counted(mm):
+    v = _verify(mm, "Consecrated Sphinx")       # still flagged in the cache
+    assert v["stale_game_changers"] == ["Consecrated Sphinx"]
+    assert v["bracket_cards"] == 0 and v["bracket_floor"] == 1
+
+
+def test_an_unknown_card_fails_the_bracket_check(monkeypatch, tmp_path, capsys):
+    """verify cannot say a list fits when it could not read all of it."""
+    from conftest import patch_everywhere
+    known = {"sol ring": card(name="Sol Ring", type_line="Artifact", cmc=1,
+                              color_identity=[],
+                              legalities={"commander": "legal"})}
+    patch_everywhere(monkeypatch, "scry_fetch", lambda n, p=None: (known, []))
+    deck = tmp_path / "d.txt"
+    deck.write_text("Sol Ring\n\n1 Rhystic Studdy\n")
+    assert _exit_code(monkeypatch, "verify", str(deck), "--bracket=5") == 2
+    assert "1 card not found and not counted" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("decks,quoted", [(4, False), (5, True)])
+@pytest.mark.parametrize("cmd", ["ceiling", "floor"])
+def test_a_thin_page_quotes_no_percentage(mm, monkeypatch, tmp_path, capsys,
+                                          cmd, decks, quoted):
+    import mtg_utils.report as report
+    from conftest import load_fixture_collection, patch_everywhere
+    _answers(monkeypatch, {f"commanders/{SLUG}/cedh.json":
+                           _page("Sol Ring", decks)})
+    patch_everywhere(monkeypatch, "load_collection", load_fixture_collection)
+    scry = {"sol ring": card(name="Sol Ring", type_line="Artifact")}
+    patch_everywhere(monkeypatch, "scry_fetch", lambda n, p=None: (scry, []))
+    kw = {"combos": False} if cmd == "ceiling" else {}
+    deck = Counter() if cmd == "ceiling" else Counter({"Sol Ring": 1})
+    getattr(report, f"report_{cmd}")(PAIR, deck, scry, page="cedh", **kw)
+    out = capsys.readouterr().out
+    assert ("90.0%" in out) is quoted
+    assert ("FEWER THAN 5 DECKS" in out) is not quoted

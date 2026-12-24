@@ -142,7 +142,8 @@ options:
                         commanders; defaults to the --format's size
   --bracket {1,2,3,4,5}
                         verify: the official bracket this deck is meant for;
-                        exits 2 when its Game Changers rule that out
+                        exits 2 when its Game Changers rule that out or a card
+                        is not found
   --page {exhibition,core,upgraded,optimized,cedh}
                         ceiling/floor: read EDHREC's page for one bracket, by
                         EDHREC's own label, instead of all decks

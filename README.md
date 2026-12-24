@@ -313,7 +313,8 @@ python3 mana_model.py verify deck.txt --bracket 3     # exits 2 if it does not
 Changers and permanent fast mana allow, under the rules of 14 December 2026. It
 is a floor: two-card combos, extra turns and mass land denial also count, and
 are not checked. A Scryfall cache from before those rules has old Game Changer
-flags, so `verify` names any card it can tell is out of date.
+flags, so `verify` corrects the cards that update added or removed and names
+them. A card Scryfall cannot find also fails `--bracket`.
 
 ### `ceiling` — what is above the bar and missing
 

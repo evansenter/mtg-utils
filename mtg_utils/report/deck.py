@@ -24,6 +24,7 @@ from mtg_utils.sources.collection import load_collection
 from mtg_utils.sources.edhrec import PAGE_CAP
 from mtg_utils.sources.edhtop16 import MIN_ENTRIES
 from mtg_utils.sources.ranking import (SOURCE_LABEL, fetch_ranking, page_note,
+                                       page_too_thin,
                                         population_mismatch)
 from mtg_utils.sources.scryfall import scry_fetch
 from mtg_utils.sources.spellbook import spellbook, variant_says_illegal
@@ -45,7 +46,7 @@ FLOOR_NAME_MIN = 44
 
 
 def _bracket_lines(v, target):
-    n = len(v["game_changers"]) + len(v["stale_game_changers"])
+    n = v["bracket_cards"]
     floor, fast = v["bracket_floor"], len(v["fast_mana"])
     print(f"  official bracket: {floor}{'' if floor == TOP else ' or higher'}, "
           f"by card counts alone ({n} Game Changer{'' if n == 1 else 's'}, "
@@ -54,8 +55,11 @@ def _bracket_lines(v, target):
         print("    not checked: two-card combos, extra turns, mass land denial")
     if v["stale_game_changers"]:
         print(f"    CACHE IS OLDER THAN THESE RULES: "
-              f"{', '.join(v['stale_game_changers'])} counted from the "
+              f"{', '.join(v['stale_game_changers'])} corrected from the "
               f"official list. Refetch with a new --cache.")
+    if v["not_found"]:
+        print(f"    {v['not_found']} card{'' if v['not_found'] == 1 else 's'} "
+              f"not found and not counted, so the real bracket may be higher")
     if target and floor > target:
         print(f"  *** TOO MANY GAME CHANGERS OR FAST MANA FOR BRACKET "
               f"{target} ***")
@@ -464,6 +468,9 @@ def report_floor(cmdr, entries, scry, rec_cache=None, cedh=False,
     # this command exists to price a cut.
     for line in [*page_note(rank), *population_mismatch(rank["source"], fmt)]:
         print(line)
+    if page_too_thin(rank):
+        print(page_too_thin(rank))
+        return None
     if rank["source"] == "edhtop16":
         # The entry count sits beside every percentage, never behind it, for
         # the same reason it does in `ceiling`: at four entries every card is

@@ -68,7 +68,7 @@ front face -- so every comparison reduces both sides. See cards.front_name.
 # working for anything that used the single file as a library.
 
 from mtg_utils.brackets import (FAST_MANA, RULES_DATE, bracket_floor,
-                                is_fast_mana)
+                                game_changer, is_fast_mana)
 from mtg_utils.cards import (BASIC_TYPE_COLOUR, COLOURS, CONDITIONAL_TAP_MARKERS,
                              CONDITIONAL_TAP_PATTERNS, FETCH_BASIC, FETCH_TAPPED,
                              MANA_SYMBOLS, ORDINALS, TURN_TAP, WORDNUM,
@@ -126,7 +126,8 @@ from mtg_utils.sources.edhrec import (EDHREC_PAGES, PAGE_CAP, display_floors, ed
 from mtg_utils.sources.edhtop16 import (MIN_ENTRIES, edhtop16_commander_name,
                                         edhtop16_fetch, parse_edhtop16)
 from mtg_utils.sources.ranking import (POPULATION, SOURCE_LABEL, fetch_ranking,
-                                       page_note, population_mismatch)
+                                       page_note, page_too_thin,
+                                       population_mismatch)
 from mtg_utils.sources.arena import (PRINTING_FIELDS, arena_fetch,
                                      arena_printings, pick_arena_printing)
 from mtg_utils.sources.scryfall import scry_fetch

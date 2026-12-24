@@ -22,6 +22,7 @@ from mtg_utils.sources.edhtop16 import MIN_ENTRIES
 from mtg_utils.sources.moxfield import moxfield_deck
 from mtg_utils.formats import spec as format_spec
 from mtg_utils.sources.ranking import (SOURCE_LABEL, fetch_ranking, page_note,
+                                       page_too_thin,
                                         population_mismatch)
 from mtg_utils.sources.scryfall import scry_fetch
 from mtg_utils.sources.spellbook import spellbook
@@ -214,6 +215,9 @@ def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None, cedh=False,
     # believed the percentages.
     for line in [*page_note(rank), *population_mismatch(rank["source"], fmt)]:
         print(line)
+    if page_too_thin(rank):
+        print(page_too_thin(rank))
+        return None
     if rank["source"] == "edhtop16":
         # The entry count sits beside every percentage, never behind it. At
         # four entries every card is 25/50/75/100% and the table would read
