@@ -1530,3 +1530,22 @@ and in the `mana` header.
   priced. These lands keep their mana for good. Overstates in long games.
 - **Other conditions** (a legendary creature, a basic, a planeswalker) are read
   from the wording alone, as before.
+
+---
+
+## 27. `variants --lands` cut and copied utility lands — CHANGED
+
+The sweep cut the first untapped land making one mana of one colour, and copied
+the first untapped land making any. In decklist order that is often a {C}
+utility land, so the sweep changed the land count and left the colours alone.
+It now takes a real basic first and falls back to the old rule without one
+(#51).
+
+What moved: the rows of the `variants` snapshots where the land count changes,
+and no row where it does not. The `brawl` fixture shows why. Cutting two lands
+read 56.9% for the commander on curve against 56.0% for the deck as built, so
+fewer lands looked harmless; it now reads 51.2%. Adding two reads 61.6%, not
+56.9%.
+
+A multicolour deck has several basics and the sweep still takes the first one
+listed, so which colour it cuts depends on the decklist's order.

@@ -345,6 +345,9 @@ def build_land_profiles(deck_names, scry):
             "omni": OMNI_TYPE.get(name),
             "restricted": restricted,
             "mdfc": has_land_back(c),
+            # Not read by either model: `variants --lands` cuts and copies
+            # basics, and a utility land can have the same shape as one.
+            "basic": is_basic(lf),
         })
     return profiles
 
