@@ -201,6 +201,12 @@ TYPE_CONDITION = re.compile(
 # Dryad of the Ilysian Grove, Realmwright, Multiversal Passage.
 GRANTS_TYPE = re.compile(r"every basic land type|choose a basic land type")
 
+# The same for one named type: "Each land is a Swamp" (Urborg), "Lands you
+# control are Swamps" (Swampbenders), "Nonbasic lands are Mountains" (Blood
+# Moon). Not "If that land is a Mountain", which asks and grants nothing.
+GRANTS_NAMED_TYPE = (r"(?<!if that )\blands? (?:you control )?(?:is|are) "
+                     r"(?:an? )?(?:\w+, )*(?:and )?(?:{})s?\b")
+
 
 def never_untapped(face, name, deck_names, scry):
     """True when nothing else in the deck supplies a type this land asks for.
@@ -214,20 +220,19 @@ def never_untapped(face, name, deck_names, scry):
     if not m:
         return False
     wanted = [t for t in m.groups() if t]
+    grants = re.compile(GRANTS_NAMED_TYPE.format("|".join(wanted)))
     for other in deck_names:
         card = scry.get(other.lower())
         if not card or other.lower() == name.lower():
             continue
-        if any(GRANTS_TYPE.search((f.get("oracle_text") or "").lower())
-               for f in faces(card)):
+        texts = [(f.get("oracle_text") or "").lower() for f in faces(card)]
+        if any(GRANTS_TYPE.search(t) or grants.search(t) for t in texts):
             return False
         lf = land_face(card)
         if not lf:
             continue
         types = (lf.get("type_line") or "").lower()
-        txt = (lf.get("oracle_text") or "").lower()
-        # Urborg and Yavimaya give every land the type, themselves included.
-        if any(t in types or f"each land is a {t}" in txt for t in wanted):
+        if any(t in types for t in wanted):
             return False
     return True
 
