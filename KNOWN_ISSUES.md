@@ -1378,16 +1378,21 @@ suite is blind to a card shape it contains no card of.
   for the early turns the models weigh hardest and an understatement from
   about turn five. The alternative is not "model it properly" but "guess", and
   guessing is what moved a commander figure five points once already.
-- **`fetch_targets` matches a basic TYPE, not a basic CARD.** *"Search your
-  library for a Swamp or Forest card"* really can find Bayou, so scanning the
-  deck for a matching type line is right for Verdant Catacombs. It is wrong
-  for Evolving Wilds, which can only find an actual basic, and today it
-  usually returns the same colour set anyway because a deck's basics cover the
-  colours its typed duals do. It bites the moment a deck runs typed duals in a
-  colour it has no basic of. Not fixed here: it would move land colours on
-  real decks and belongs in its own commit with the diff shown. The
-  `fetchland` fixture deliberately contains no typed nonbasic, so no case here
-  depends on which way it goes.
+- **`fetch_targets` matches a basic TYPE, not a basic CARD — since CHANGED
+  (issue #29), the number moved on purpose.** *"Search your library for a
+  Swamp or Forest card"* really can find Bayou, so scanning the deck for a
+  matching type line is right for Verdant Catacombs. It was wrong for every
+  fetch that says *basic*, which was paid the colours of the deck's typed
+  duals too. `fetches_basic` now gates the scan on the wording. The issue
+  proposed gating on *"basic land card"*; that misses the Streets of New
+  Capenna cycle (*"a basic Swamp, Mountain, or Forest card"*), and matching
+  the found land on a `Basic Land` prefix misses snow-covered basics, so
+  neither is what was done. What moved: any deck with such a fetch and a typed
+  dual making a colour its reachable basics do not, always downward. No
+  committed snapshot, which shows only that the five decks are blind to it.
+  Of 33 EDHREC average decks checked on 2026-12-24 one moved, by up to 0.8
+  points on a `{G}{G}` line in the sources model. `basicfetch.scry.json`
+  holds the cases.
 - **A fetch still costs nothing to crack.** No life, no shuffle, no card. That
   has always been true and is not what this entry changed.
 - **The header agreed with the models on FRONT-FACE lands only — since
