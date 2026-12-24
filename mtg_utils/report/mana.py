@@ -43,9 +43,15 @@ def report_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None, reps=3,
                                           a["lines"], a["sim"], a["floor"])
     rituals = a["rituals"]
 
+    # The two land counts are disjoint and the tapped count spans both, so the
+    # MDFC share is named when there is one. Printed only then: a deck with no
+    # tapped land back keeps the header it always had.
+    backs = v["truly_tapped_mdfc_copies"]
+    of_which = (f", {backs} of them MDFC land-back{'' if backs == 1 else 's'}"
+                if backs else "")
     print(f"\n=== MANA BASE ({v['lands']} front-face lands"
           f" + {v['mdfc_land_backs']} MDFC land-backs, "
-          f"{v['truly_tapped_copies']} truly tapped) ===")
+          f"{v['truly_tapped_copies']} truly tapped{of_which}) ===")
     for n, m in v["conditional_tapped"]:
         print(f"  conditional, not counted: {n}   [{m}]")
     # The third class, printed between the other two because that is where it

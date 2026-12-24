@@ -29,8 +29,9 @@ CONDITIONAL_TAP_MARKERS = (
 # The life figure VARIES and must never be hard-coded. "you may pay 2 life" was
 # the shockland's number standing in for the whole class, so The Black Gate
 # ("you may pay 3 life") fell through to TRULY TAPPED -- a wrong verdict that
-# looked right, and it shipped in a calibration table. The whole Zendikar MDFC
-# land-back cycle pays 3 and was misclassified the same way.
+# looked right, and it shipped in a calibration table. The 15 MDFC land backs
+# that pay 3 were misclassified the same way. That is not every MDFC: the other
+# 35 commander-legal land backs carry no life clause and really do enter tapped.
 CONDITIONAL_TAP_PATTERNS = (
     r"you may pay \d+ life",
     r"unless you pay \d+ life",
@@ -199,6 +200,33 @@ def fetch_targets(txt):
     if not out and "basic land card" in txt:      # Prismatic Vista
         out = set(BASIC_TYPE_COLOUR.values())
     return out
+
+
+# Three wordings name what a fetch can find, and the word "basic" is what
+# separates them:
+#
+#   Verdant Catacombs   "...for a Swamp or Forest card"         finds Bayou
+#   Evolving Wilds      "...for a basic land card"              does not
+#   Riveteers Overlook  "...for a basic Swamp, Mountain, or
+#                        Forest card"                           does not
+#
+# The third names types AND wants a basic, so testing for "basic land card"
+# alone would leave the whole Streets of New Capenna cycle finding duals.
+FETCH_BASIC = "search your library for a basic "
+
+
+def fetches_basic(txt):
+    """True when the land this text fetches has to be a basic."""
+    return FETCH_BASIC in txt
+
+
+def is_basic(face):
+    """True for a basic land, snow-covered ones included.
+
+    Read as a word of the type line, not a prefix: Snow-Covered Swamp is a
+    "Basic Snow Land", which "Basic Land" does not match.
+    """
+    return "Basic" in face.get("type_line", "").split()
 
 
 # The land a fetch clause finds can arrive TAPPED, and the wording is the only
