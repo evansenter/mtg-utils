@@ -282,8 +282,11 @@ def named_lines(wanted, cmdr, entries, scry, turns=PLAYSIM_TURNS):
             # matching one that is already in the table.
             if has_land_back(c):
                 label = front_name(label)
+            # The simulation parses this string again, so a hybrid pip has to go
+            # back as "{B/G}". Written "{BG}" it is dropped without an error
+            # and the line becomes its own baseline.
             lines.append((f"{label} T{turn}", mv,
-                          "".join("{%s}" % x for x in req)))
+                          "".join("{%s}" % "/".join(x) for x in req)))
     return lines
 
 
@@ -487,14 +490,12 @@ def analyse_mana(cmdr, entries, scry, sims, trials, seed=17, lines=None,
             lines.append((f"{cards[0]} T{turn}", mv,
                           "".join("{%s}" % x for x in req)))
         lines += commander_lines(cmdr, scry)
-    # Results are keyed by label. A named card that is already a worst line,
-    # or named twice, has the same label and needs no second row.
-    have = {label for label, _mv, _pips in lines}
-    lines = list(lines)
-    for line in extra_lines:
-        if line[0] not in have:
-            have.add(line[0])
-            lines.append(line)
+    # Results are keyed by label, so a named card that is already a worst line
+    # keeps its one row. The named version wins: the worst-line builder above
+    # writes a hybrid pip in a form the simulation drops, and a card asked for
+    # by name has to be measured on the cost it has.
+    if extra_lines:
+        lines = list({l[0]: l for l in [*lines, *extra_lines]}.values())
     res = replicate_playsim(lands, accels, deck_size, lines, trials, seed, reps,
                             turns=turns, rituals=rituals, jobs=jobs)
     # An MDFC back is a land you can play, so it counts toward keepability.

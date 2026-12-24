@@ -100,6 +100,41 @@ def test_a_split_card_gets_a_line_per_half(mm):
     assert mm.named_lines(["commit"], cmdr, entries, scry) == both
 
 
+def _hybrid(cost):
+    return {"name": "Hybrid", "type_line": "Creature", "layout": "normal",
+            "mana_cost": cost, "cmc": 3, "color_identity": [],
+            "oracle_text": "", "legalities": {"commander": "legal"}}
+
+
+@pytest.mark.parametrize("pair", ["W/U", "W/B", "U/B", "U/R", "B/R", "B/G",
+                                  "R/G", "R/W", "G/W", "G/U"])
+def test_a_hybrid_pip_survives_into_the_line(mm, pair):
+    """lines/a hybrid pip is still a pip once the simulation parses it
+
+    A dropped pip leaves the line equal to its baseline, which reads as "no
+    land swap will help" and passes the subset test above.
+    """
+    cost = "{1}{%s}{%s}" % (pair, pair)
+    (_label, _mv, pips), = mm.named_lines(
+        ["Hybrid"], "Cmdr", {"Hybrid": 1}, {"hybrid": _hybrid(cost)})
+    assert len(mm.pips_from_cost(cost)) == 2
+    assert mm.pips_from_cost(pips) == mm.pips_from_cost(cost)
+
+
+def test_a_hybrid_card_already_listed_is_measured_on_its_own_cost(mm):
+    """lines/the named version of a worst line is the one measured"""
+    cmdr, entries, scry = _deck(mm, "mono")
+    entries = {**entries, "Hybrid": 1}
+    scry = {**scry, "hybrid": _hybrid("{B/G}{B/G}{B/G}")}
+    a = mm.analyse_mana(cmdr, entries, scry, 60, 300, reps=1,
+                        extra_lines=mm.named_lines(["Hybrid"], cmdr, entries, scry))
+    assert "Hybrid" in a["rows"][0][4]          # it is the worst line already
+    assert [l for l, _mv, _p in a["lines"]].count("Hybrid T3") == 1
+    # Mono-red, so only the few any-colour sources help: far under baseline.
+    got, turn, _sp = a["sim"]["play"]["lines"]["Hybrid T3"]
+    assert got < a["sim"]["play"]["generic"][turn][0] - 20
+
+
 def test_a_card_already_listed_is_not_listed_twice(mm):
     """lines/a worst line named again is still one row"""
     cmdr, entries, scry = _deck(mm, "multi")
