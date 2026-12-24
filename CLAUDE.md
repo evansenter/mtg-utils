@@ -31,7 +31,7 @@ at full budget would cost the suite more than everything else in it together.
 in it is now marked **FIXED**, **RESOLVED** or **CHANGED** — resolved meaning
 the behaviour was examined and deliberately kept, with the reasoning written
 down; changed meaning a reported number was moved on purpose, with what moved
-written down beside it. Nothing in it is currently outstanding.
+written down beside it. Open problems are GitHub issues, not entries here.
 
 #21 and #22 came out of the first run of this toolchain on a deck it had
 never seen — a 60-card Standard Brawl list. #21 moved numbers on three
@@ -397,15 +397,12 @@ test that wants a canned response patches `subprocess.run` itself.
   (`+= q` for `+= 1`) restored within the same second leaves a stale `.pyc`
   that Python considers valid, and the run silently uses the wrong bytecode.
   That reads as "the test didn't catch it" and can get a perfectly good test
-  rewritten. It happened here. A test that passes the moment it is written has not been shown
-  to test anything. Two cases in this repo's history were decorative: one used a
-  basic land as a colour-identity canary (basics have empty colour identity, so
-  it could never fail), and one used a substring check that still matched with
-  the code it guarded removed. A later audit found three more: a case that
-  asserted a property of its own fixture dict and called no code, a pair
-  asserting the same value on the same row, and a colour-identity check whose
-  deletion left the whole suite green because every case asserted an EMPTY
-  violation list. Assert the positive case, not only the absence.
+  rewritten. A test that passes the moment it is written has not been shown to
+  test anything. Watch for the shapes that can never fail: a canary the rule
+  doesn't apply to (a colourless card can't violate colour identity), a substring that still
+  matches with the code removed, a case that only reads its own fixture, and a
+  check that only ever asserts an empty result. Assert the positive case, not
+  only the absence.
 - **Fixture strings are verbatim Scryfall text.** A case for the MDFC land backs
   once used invented wording no printed card uses; it passed while the real
   cards were misclassified.

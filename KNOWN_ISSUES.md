@@ -3,7 +3,7 @@
 Entries marked FIXED have been dealt with since; RESOLVED means the behaviour
 was examined and deliberately kept, with the reasoning recorded; CHANGED means
 a reported number was moved on purpose, with what moved written down beside it.
-**Nothing here is currently outstanding.**
+**Open problems are GitHub issues, not entries here.**
 
 The file's job does not end when the list empties. It exists because a finding
 that lives only in scrollback gets rediscovered — so a decision NOT to do
