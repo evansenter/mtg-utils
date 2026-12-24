@@ -204,6 +204,24 @@ def test_contention_collapses_a_temp(report, monkeypatch, capsys):
     assert "Contention is an OUTPUT. It never decides a slot." in out
 
 
+def test_contention_sees_a_front_face_card_in_a_moxfield_deck(
+        report, monkeypatch, capsys):
+    """contention/front face here, full name on Moxfield
+
+    The two never matched, so the report said nothing was contended.
+    """
+    full = "Agadeem's Awakening // Agadeem, the Undercrypt"
+    patch_everywhere(monkeypatch, "moxfield_deck",
+                     lambda i: ("Teval", [], {full: 1}))
+    patch_everywhere(monkeypatch, "load_collection",
+                     lambda *a, **k: {full.lower(): 1, "agadeem's awakening": 1})
+    monkeypatch.setattr(time, "sleep", lambda *_: None)
+    report.report_contention("Cmdr", Counter({"Agadeem's Awakening": 1}), ["t1"])
+    out = capsys.readouterr().out
+    assert "owned 1 | also in: Teval" in out
+    assert "none" not in out
+
+
 def test_a_deck_named_tempo_is_not_a_temp(mm):
     """contention/Temp is a TAG, not a substring
 
