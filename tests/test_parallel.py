@@ -61,3 +61,28 @@ def test_pmap_falls_back_to_serial_without_a_process_pool(mm, monkeypatch):
     monkeypatch.setattr(par, "ProcessPoolExecutor", no_pool)
     assert par.pmap(divmod, [(n, 3) for n in range(5)], jobs=4) == \
         [divmod(n, 3) for n in range(5)]
+
+
+@pytest.mark.parametrize("threaded", [True, False])
+def test_workers_are_never_forked_from_a_threaded_process(monkeypatch, threaded):
+    """`pass` waits on Spellbook in threads while the simulation runs, and on
+    Linux a fork copies any lock one of them holds, locked for good."""
+    import threading
+    import mtg_utils.parallel as par
+    seen = []
+
+    def capture(max_workers, mp_context=None):
+        seen.append(mp_context and mp_context.get_start_method())
+        raise OSError("captured")
+    monkeypatch.setattr(par, "ProcessPoolExecutor", capture)
+    done = threading.Event()
+    t = threading.Thread(target=done.wait)
+    if threaded:
+        t.start()
+    try:
+        assert par.pmap(divmod, [(7, 2), (9, 2)], jobs=2) == [(3, 1), (4, 1)]
+    finally:
+        done.set()
+        if threaded:
+            t.join()
+    assert seen == ["spawn" if threaded else None]

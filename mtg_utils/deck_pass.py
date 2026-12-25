@@ -1,10 +1,9 @@
 """The full deck pass: what it reads and what fails it. Printing and fetching
 live in report/deck_pass.py."""
 import os
-from collections import Counter
 
-from mtg_utils.cards import copy_limit, front_name
-from mtg_utils.decklist import DECISION, as_cmdrs, by_front_face
+from mtg_utils.cards import front_name
+from mtg_utils.decklist import as_cmdrs, by_front_face
 from mtg_utils.formats import spec as format_spec
 
 
@@ -53,26 +52,13 @@ def parse_plan(path):
     return decks
 
 
-def too_many_copies(cmdr, entries, scry):
-    """[(name, copies, limit)], the commander counted with the deck."""
-    copies, label = by_front_face(
-        Counter(as_cmdrs(cmdr)) + Counter(entries))
-    out = []
-    for key, n in sorted(copies.items()):
-        card = scry.get(label[key].lower()) or scry.get(key)
-        limit = copy_limit(card) if card else 1
-        if limit is not None and n > limit:
-            out.append((label[key], n, limit))
-    return out
-
-
-def pass_failures(v, copies, size, fmt=None, bracket=None):
+def pass_failures(v, size, fmt=None, bracket=None):
     """Every broken rule in a `verify` result, as lines. [] is a pass."""
     out = []
     if v["total"] != size:
         out.append(f"{v['total']} cards, should be {size}")
     out += [f"{n} copies of {name}, limit {limit}"
-            for name, n, limit in copies]
+            for name, n, limit in v["too_many_copies"]]
     label = format_spec(fmt)["label"]
     for name, why in v["illegal"]:
         out.append(f"{name}: not found on Scryfall" if why == "NOT FOUND"
@@ -101,12 +87,6 @@ def combo_changes(before, after):
     return {"before": len(b), "after": len(a),
             "gained": sorted(a[k] for k in a.keys() - b.keys()),
             "lost": sorted(b[k] for k in b.keys() - a.keys())}
-
-
-def decision_lines(path):
-    """The CUT / TRAP / DEFER notes in a decklist, as written."""
-    with open(path, encoding="utf-8") as f:
-        return [l.strip() for l in f if DECISION.match(l.strip())]
 
 
 def same_deck(cmdr, entries, other_cmdr, other_entries):
