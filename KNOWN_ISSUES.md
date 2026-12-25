@@ -1993,3 +1993,28 @@ missing. `floor` stays at 50%. `--bar` still sets either one.
 
 `CLAUDE.md` used to say the command surface only grows. It now says a removal
 needs an entry here.
+
+---
+
+## 31. `pass` counts what the cards do, and `skeleton` is gone — CHANGED
+
+`pass` now counts ramp, removal, board wipes and so on, before and after the
+swaps. Two cuts that each looked fine had once emptied a category between them.
+
+- **Tags, not card text.** Text searches missed Toxic Deluge, Massacre Wurm and
+  Chandra's Ignition as board wipes and called Enlightened Tutor enchantment
+  removal. Scryfall's tags get all of them right.
+- **A warning, never a failure.** `pass` fails a deck only for a broken rule, and
+  having no board wipe is legal. The warnings are repeated at the very end because
+  ones further up got read past.
+- **Land-searchers are not tutors.** Scryfall tags Cultivate as a tutor. Counted,
+  a green deck could lose every real tutor and still read 9.
+- **Edicts are not targeted removal**, although 405 of the 461 are tagged so. A
+  modal card that is really both counts only as an edict.
+- **The whole tag file, not searches.** Scryfall cuts a search off at 1,000
+  characters, so one deck needed over 30.
+
+`skeleton` said itself that it could not count roles. Its curve moved into
+`verify`, whose snapshots moved for that reason alone. Its type counts are gone.
+From the library: `deck_skeleton`, `report_skeleton`, `type_bucket` and
+`SKELETON_TYPES`.

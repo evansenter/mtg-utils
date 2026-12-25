@@ -1,0 +1,92 @@
+{
+ "toxic deluge": {
+  "name": "Toxic Deluge",
+  "oracle_id": "afaef788-34d1-460b-b884-9d7ae6ddeb18",
+  "type_line": "Sorcery"
+ },
+ "force of vigor": {
+  "name": "Force of Vigor",
+  "oracle_id": "5f627e45-deee-4a4f-8128-57b0d8ebc553",
+  "type_line": "Instant"
+ },
+ "massacre wurm": {
+  "name": "Massacre Wurm",
+  "oracle_id": "93cf50cf-0ecc-4d3e-abea-778c1ebacec4",
+  "type_line": "Creature — Phyrexian Wurm"
+ },
+ "chandra's ignition": {
+  "name": "Chandra's Ignition",
+  "oracle_id": "f61680da-606e-4d16-b0a0-361aa5210901",
+  "type_line": "Sorcery"
+ },
+ "enlightened tutor": {
+  "name": "Enlightened Tutor",
+  "oracle_id": "c5229c17-b7be-4b05-b683-f2277edc4849",
+  "type_line": "Instant"
+ },
+ "polluted delta": {
+  "name": "Polluted Delta",
+  "oracle_id": "ef86989d-ce80-4e55-aece-7d11710eeffa",
+  "type_line": "Land"
+ },
+ "diabolic edict": {
+  "name": "Diabolic Edict",
+  "oracle_id": "058917c1-21ab-488a-9f9c-591c55f3c596",
+  "type_line": "Instant"
+ },
+ "swords to plowshares": {
+  "name": "Swords to Plowshares",
+  "oracle_id": "b1544f21-7e98-461b-aed5-e748b0168c52",
+  "type_line": "Instant"
+ },
+ "cultivate": {
+  "name": "Cultivate",
+  "oracle_id": "8b755881-a72d-4e21-a369-d2924eb4585a",
+  "type_line": "Sorcery"
+ },
+ "archdruid's charm": {
+  "name": "Archdruid's Charm",
+  "oracle_id": "3c1ef404-e2c6-486d-a5a2-d5779c71d498",
+  "type_line": "Instant"
+ },
+ "rest in peace": {
+  "name": "Rest in Peace",
+  "oracle_id": "087f9ad7-e74f-40e2-8102-1ed2925d0418",
+  "type_line": "Enchantment"
+ },
+ "bojuka bog": {
+  "name": "Bojuka Bog",
+  "oracle_id": "04b7362d-0490-4cb0-b5d7-2a7732f659ce",
+  "type_line": "Land"
+ },
+ "bala ged recovery // bala ged sanctuary": {
+  "name": "Bala Ged Recovery // Bala Ged Sanctuary",
+  "oracle_id": "d2075f58-b0e9-4e85-b7e6-0523a27a1d5b",
+  "type_line": "Sorcery // Land",
+  "card_faces": [
+   {
+    "name": "Bala Ged Recovery",
+    "type_line": "Sorcery"
+   },
+   {
+    "name": "Bala Ged Sanctuary",
+    "type_line": "Land"
+   }
+  ]
+ },
+ "bala ged recovery": {
+  "name": "Bala Ged Recovery // Bala Ged Sanctuary",
+  "oracle_id": "d2075f58-b0e9-4e85-b7e6-0523a27a1d5b",
+  "type_line": "Sorcery // Land",
+  "card_faces": [
+   {
+    "name": "Bala Ged Recovery",
+    "type_line": "Sorcery"
+   },
+   {
+    "name": "Bala Ged Sanctuary",
+    "type_line": "Land"
+   }
+  ]
+ }
+}

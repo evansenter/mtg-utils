@@ -555,7 +555,7 @@ def build_ritual_profiles(deck_names, scry, max_mv=3):
 
     `kind` is "ritual" rather than an "accel" carrying a flag, deliberately.
     Anything that COUNTS accelerants -- the `accelerants counted:` line,
-    `skeleton`, the `variants --accel` sweep -- must not silently start
+    the `variants --accel` sweep -- must not silently start
     including a card that is not a source, or the number the sweep varies
     stops meaning what the report says it means. The two questions want
     different answers, so they get different lists.

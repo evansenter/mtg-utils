@@ -280,8 +280,7 @@ def test_the_counts_are_cards_and_reconcile_with_verify(mm):
     reconciles with the deck" -- so it has to.
 
     `entries` is a Counter and every other command here counts the quantity:
-    `verify` sums it to reach 100 and `deck_skeleton` asserts against that
-    total. Counted by distinct NAME instead, the partner fixture's four
+    `verify` sums it to reach 100. Counted by distinct NAME instead, the partner fixture's four
     duplicate basics dropped out of both the total and the land count --
     "94 cards ... 34 lands" against verify's "100 cards = 2 commanders + 60
     non-land + 38 lands" on the same file. The non-land half agreed exactly,

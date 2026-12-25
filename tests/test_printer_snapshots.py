@@ -1,6 +1,6 @@
 """Byte-exact output for the printers the golden suite does not run.
 
-`test_golden.py` covers verify, mana, roster, skeleton and variants through
+`test_golden.py` covers verify, mana, roster and variants through
 the CLI. The named swap, `own`, `ceiling` and `floor` also run offline once
 their fetches are fixtures, and without these nothing pinned their bytes -- a
 refactor could reflow a column, drop a caveat line, or reorder a table and
@@ -139,13 +139,3 @@ def test_floor_sorted_by_synergy(mm, request, offline):
     got = _capture(mm.report_floor, cmdr, entries, scry, FLOOR_REC,
                    threshold=50.0, sort="synergy")
     _check(request, "floor_synergy", got)
-
-
-def test_skeleton_matches_the_golden_run(mm, request, offline):
-    """Called directly rather than through the CLI, so the golden snapshot
-    and this one would diverge if the printer ever depended on CLI state."""
-    cmdr, entries, scry = _deck(mm, "colourless")
-    got = _capture(mm.report_skeleton, cmdr, entries, scry)
-    with open(os.path.join(EXPECTED, "colourless.skeleton.txt"),
-              encoding="utf-8") as f:
-        assert got == f.read()
