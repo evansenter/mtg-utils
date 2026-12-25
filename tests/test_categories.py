@@ -124,9 +124,9 @@ def served(rows, monkeypatch):
 
 def test_the_tags_are_downloaded_once_a_month(served, ids, tmp_path):
     cache, day = str(tmp_path / "tags.json"), 86400
-    assert tag_fetch(cache, now=0) == ("2026-12-25", ids)
+    assert tag_fetch(cache, now=0) == ("2026-12-25", ids, None)
     assert served["asked"] == 2
-    assert tag_fetch(cache, now=MAX_AGE_DAYS * day) == ("2026-12-25", ids)
+    assert tag_fetch(cache, now=MAX_AGE_DAYS * day) == ("2026-12-25", ids, None)
     assert served["asked"] == 2
     tag_fetch(cache, now=MAX_AGE_DAYS * day + 1)
     assert served["asked"] == 4
@@ -136,9 +136,32 @@ def test_an_old_copy_is_used_when_scryfall_is_down(served, ids, tmp_path):
     cache = str(tmp_path / "tags.json")
     tag_fetch(cache, now=0)
     served["up"] = False
-    assert tag_fetch(cache, now=10 ** 9) == ("2026-12-25", ids)
+    assert tag_fetch(cache, now=10 ** 9) == (
+        "2026-12-25", ids, "using the tags of 2026-12-25: Scryfall's tag file "
+        "did not download")
     with pytest.raises(SystemExit, match="did not download"):
         tag_fetch(str(tmp_path / "none.json"))
+
+
+def test_a_renamed_tag_is_reported_even_with_an_old_copy(served, rows, ids,
+                                                         tmp_path, monkeypatch):
+    """Taken for a failed download, it was never reported again."""
+    cache = str(tmp_path / "tags.json")
+    tag_fetch(cache, now=0)
+    monkeypatch.setattr(tags_mod, "_get", lambda url: (
+        gzip.compress("\n".join(json.dumps(r) for r in rows
+                                if r["slug"] != "sweeper").encode())
+        if url.endswith(".gz") else
+        b'{"updated_at": "2027-02-01", "jsonl_download_uri": "x.gz"}'))
+    date, got, problem = tag_fetch(cache, now=10 ** 9)
+    assert (date, got) == ("2026-12-25", ids)
+    assert "no 'sweeper' tag any more" in problem
+
+
+def test_tags_that_cannot_be_saved_are_still_used(served, ids, tmp_path):
+    date, got, problem = tag_fetch(str(tmp_path / "missing" / "tags.json"))
+    assert (date, got) == ("2026-12-25", ids)
+    assert problem.startswith("could not save the tags: ")
 
 
 @pytest.mark.parametrize("spoil", [
@@ -148,7 +171,7 @@ def test_a_cache_that_does_not_fit_is_replaced(served, ids, tmp_path, spoil):
     cache = tmp_path / "tags.json"
     tag_fetch(str(cache), now=0)
     cache.write_text(spoil(json.loads(cache.read_text())))
-    assert tag_fetch(str(cache), now=0) == ("2026-12-25", ids)
+    assert tag_fetch(str(cache), now=0) == ("2026-12-25", ids, None)
     assert served["asked"] == 4
 
 

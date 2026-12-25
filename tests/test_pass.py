@@ -89,7 +89,8 @@ def run(tmp_path, monkeypatch, capsys):
               encoding="utf-8") as f:
         ids = category_ids([json.loads(l) for l in f])
     fakes = {"answer": lambda deck: [], "owned": load_fixture_collection,
-             "tags": lambda: ("2026-12-25", ids),
+             "tags": lambda: ("2026-12-25", ids, None),
+             "ids": ids,
              "average": lambda: {"Toxic Deluge": 1, "Island": 9}}
     patch_everywhere(monkeypatch, "tag_fetch", lambda path=None: fakes["tags"]())
     patch_everywhere(monkeypatch, "edhrec_average",
@@ -259,9 +260,18 @@ def test_no_tags_only_warns_and_says_so_last(run):
                                     "Scryfall's tag file did not download")
 
 
+def test_a_problem_with_the_tags_is_said_last(run):
+    run.fakes["tags"] = lambda: ("2026-11-01", run.fakes["ids"], "too old")
+    code, out = run("multi.txt")
+    assert code == 0 and _row(out, "board wipes") == ["2", "1"]
+    assert out.splitlines()[-1] == "WARNING: categories: too old"
+
+
 @pytest.mark.parametrize("average,why", [
-    (lambda: None, "EDHREC has no average deck for this commander"),
+    (lambda: None, "EDHREC did not send one"),
     (lambda: {"Not A Card": 1}, "Scryfall does not know Not A Card"),
+    # An edhrec.json cut short once ended the whole plan.
+    (lambda: json.loads("{"), "Expecting property name"),
 ])
 def test_no_average_deck_leaves_the_column_out(run, monkeypatch, average, why):
     import mtg_utils.report.deck_pass as dp

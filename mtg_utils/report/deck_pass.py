@@ -86,9 +86,10 @@ def _average(cmdr, ids, cache, rec_cache):
     try:
         deck = edhrec_average(cmdr, rec_cache)
         if not deck:
-            return "EDHREC has no average deck for this commander"
+            return "EDHREC did not send one for this commander"
         scry, nf = scry_fetch(list(deck), cache)
-    except SystemExit as e:
+    except (SystemExit, OSError, ValueError) as e:
+        # A reference column, so not even a damaged cache may stop the pass.
         return str(e)
     if nf:
         return f"Scryfall does not know {_names(nf)} in EDHREC's average deck"
@@ -243,11 +244,11 @@ def report_pass(decks, cache=None, fmt=None, size=None, bracket=None,
         owned = None
         print("\nWARNING: no collection export, so ownership is not checked "
               "(--collection PATH)")
-    no_tags = None
     try:
-        tags = tag_fetch(tag_cache)
+        *tags, problem = tag_fetch(tag_cache)
+        problem = problem and f"categories: {problem}"
     except SystemExit as e:
-        tags, no_tags = None, f"categories not counted: {e}"
+        tags, problem = None, f"categories not counted: {e}"
     failed, lost = [], []
     for path, swaps, out in decks:
         print(f"\n=== {path} ===", flush=True)
@@ -269,6 +270,6 @@ def report_pass(decks, cache=None, fmt=None, size=None, bracket=None,
             failed.append(path)
     print(f"\n{len(decks) - len(failed)} of {len(decks)} passed"
           + (f"; failed: {', '.join(failed)}" if failed else ""))
-    for line in ([no_tags] if no_tags else []) + lost:
+    for line in ([problem] if problem else []) + lost:
         print(f"WARNING: {line}")
     return not failed

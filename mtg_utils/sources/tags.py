@@ -40,11 +40,12 @@ def _download():
 
 
 def tag_fetch(cache_path=None, now=None):
-    """(date of the tags, {label: set of oracle ids}). NETWORK when the cache is
-    missing, over MAX_AGE_DAYS old, or built from other CATEGORIES.
+    """(date of the tags, {label: set of oracle ids}, problem or None).
 
-    An old copy is still used when a fresh one cannot be had. The date is
-    returned so the report can show it.
+    NETWORK when the cache is missing, over MAX_AGE_DAYS old, or built from other
+    CATEGORIES. An old copy is still used when a fresh one cannot be had, and
+    tags that cannot be saved are still returned. `problem` says so: a tag
+    Scryfall renamed would otherwise go unreported for as long as a cache exists.
     """
     now = time.time() if now is None else now
     spec = json.loads(json.dumps(CATEGORIES))
@@ -57,17 +58,22 @@ def tag_fetch(cache_path=None, now=None):
             pass
         if not isinstance(old, dict) or old.get("spec") != spec:
             old = None
+    problem = None
     if old is None or now - old["asked"] > MAX_AGE_DAYS * 86400:
         try:
             date, ids = _download()
-        except SystemExit:
+        except SystemExit as e:
             if old is None:
                 raise
+            problem = f"using the tags of {old['date']}: {e}"
         else:
-            if cache_path:
-                with open(cache_path, "w", encoding="utf-8") as f:
-                    json.dump({"asked": now, "date": date, "spec": spec,
-                               "ids": {k: sorted(v) for k, v in ids.items()}},
-                              f)
-            return date, ids
-    return old["date"], {k: set(v) for k, v in old["ids"].items()}
+            try:
+                if cache_path:
+                    with open(cache_path, "w", encoding="utf-8") as f:
+                        json.dump({"asked": now, "date": date, "spec": spec,
+                                   "ids": {k: sorted(v)
+                                           for k, v in ids.items()}}, f)
+            except OSError as e:
+                problem = f"could not save the tags: {e}"
+            return date, ids, problem
+    return old["date"], {k: set(v) for k, v in old["ids"].items()}, problem
