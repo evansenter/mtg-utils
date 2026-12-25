@@ -18,9 +18,12 @@ the one thing the golden suite exists to make impossible.
 | `make_brawl_fixture.py` | Provenance for `brawl.txt`/`brawl.scry.json`, run once on 2026-08-30 |
 | `make_arena_fixture.py` | Provenance for `brawl.arena.json`, run once on 2026-08-30 |
 | `ceiling.rec.json` | A real EDHREC commander page (Thrasios / Tymna), whole cardlists dropped to keep it small |
+| `floor.rec.json` | A fuller capture of that commander page (2026-08-16), projected to the fields `floor` reads. Every cardlist's length sets a printed bound, so trim none of them |
+| `landcosts.scry.json` | Scryfall records for lands whose mana has a cost or a condition; no deck beside it |
 | `ceiling.scry.json` | Scryfall records for the cards that page ranks, and for some from an edhtop16 capture since removed — a **projection**, see below |
 | `primer.md` | A primer for the `multi` deck carrying one of each `primer` finding |
 | `primer.scry.json` | Scryfall records for the cards `primer.md` links — a **projection** |
+| `partner.txt` / `partner.scry.json` | Tymna / Thrasios, the partner pair: two commanders and a 98-card library |
 | `partner.decisions.txt` | `partner.txt` with a decision-note block on top — parses to the identical deck |
 | `ceiling.combos.json` | A real Commander Spellbook find-my-combos response for `partner.txt`, trimmed to whole combos |
 | `ceiling.lands.rec.json` | An EDHREC-shaped page ranking seven lands: four the roster can rank, three it deliberately cannot |
