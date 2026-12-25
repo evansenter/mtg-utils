@@ -535,7 +535,10 @@ def sweep_variants(cmdr, entries, scry, land_deltas, accel_deltas, trials,
     # looks wrong either way, and it surfaced only because `mana` and this
     # table disagreed about the same line on the same deck.
     deck_size = len(names)
-    basic = next((p for p in base_lands if not p["tapped"] and p["colours"]), None)
+    # A real basic where there is one. The first untapped land alone could be
+    # Crystal Vein, and the sweep then priced colourless lands.
+    basic = min((p for p in base_lands if not p["tapped"] and p["colours"]),
+                key=lambda p: not p["basic"], default=None)
     if basic is None and any(d > 0 for d in land_deltas):
         # dict(None) raises TypeError several frames later, which reads as a
         # crash rather than as "this deck has nothing to clone". Guards fail
@@ -582,10 +585,12 @@ def sweep_variants(cmdr, entries, scry, land_deltas, accel_deltas, trials,
             else:
                 lands = list(base_lands)
                 for _ in range(-dl):
-                    drop = next((i for i, p in enumerate(lands)
-                                 if not p["tapped"] and not p["filter"]
-                                 and p.get("amount", 1) == 1
-                                 and len(p["colours"]) == 1), None)
+                    drop = min((i for i, p in enumerate(lands)
+                                if not p["tapped"] and not p["filter"]
+                                and p.get("amount", 1) == 1
+                                and len(p["colours"]) == 1),
+                               key=lambda i: not lands[i]["basic"],
+                               default=None)
                     if drop is None:
                         break
                     lands.pop(drop)

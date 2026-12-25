@@ -385,3 +385,20 @@ def test_a_short_capture_is_refused(mm, monkeypatch, tmp_path):
         "data": [_p("a", "1", "2020-01-01")]})
     with pytest.raises(AssertionError):
         arena.arena_fetch("Anything", str(tmp_path / "c.json"))
+
+
+@pytest.mark.parametrize("scryfall,arena", [("dom", "DAR"), ("fdn", "FDN")])
+def test_the_set_code_written_is_arenas(mm, tmp_path, scryfall, arena):
+    """arena/Dominaria is DOM on Scryfall and DAR on Arena
+
+    An import naming DOM stopped on that line.
+    """
+    from collections import Counter
+    out = os.path.join(str(tmp_path), "arena.txt")
+    p = _p(scryfall, "207", "2018-04-27")
+    mm.write_arena_deck("Teferi, Hero of Dominaria", Counter({"Island": 1}),
+                        out, {"teferi, hero of dominaria": p, "island": p},
+                        expect_adds=["Island"], size=2)
+    text = open(out, encoding="utf-8").read()
+    assert f"1 Teferi, Hero of Dominaria ({arena}) 207\n" in text
+    assert f"1 Island ({arena}) 207\n" in text
