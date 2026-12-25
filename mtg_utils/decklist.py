@@ -102,10 +102,10 @@ def write_deck(cmdr, entries, out_path, expect_adds=(), expect_cuts=(),
     return total
 
 
-# Scryfall set code -> the one Arena imports. Only Dominaria is confirmed, by a
-# failed import. Scryfall's /sets gives a different `arena_code` for nine more
-# sets with cards on Arena (`pls`, `nem`, `exo`...), and nobody has tested
-# which code Arena takes for those: #55.
+# Scryfall set code -> the one Arena imports, where Scryfall's own is refused.
+# Scryfall's /sets gives a different `arena_code` for nine more sets with cards
+# on Arena (`pls`, `nem`, `exo`...), but those need no entry: Flametongue Kavu
+# imports as PLS and as PS (tried in Arena on 2026-12-25, #55).
 ARENA_SET_CODE = {"dom": "dar"}
 
 
