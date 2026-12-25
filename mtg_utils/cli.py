@@ -1,4 +1,4 @@
-"""argparse wiring. Same subcommands, same flags, same argument names."""
+"""argparse wiring."""
 import argparse
 import os
 import sys

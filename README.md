@@ -806,8 +806,8 @@ line and prints in a single body. It is network-only, so no offline test could
 verify a split of it, and splitting unverifiable code that produces numbers is
 exactly what this repo exists to prevent. Left whole, deliberately.
 
-`mana_model.py` remains the entry point, so every command already in use keeps
-working. `python -m mtg_utils` is equivalent, and `import mana_model` still
+`mana_model.py` remains the entry point. A removed command names its replacement
+for one release, and `KNOWN_ISSUES.md` says why it went. `python -m mtg_utils` is equivalent, and `import mana_model` still
 works as a library import.
 
 ## Testing
