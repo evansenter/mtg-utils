@@ -37,7 +37,6 @@ purpose). Open problems are GitHub issues.
 ```bash
 pytest                                   # whole suite, well under a minute, offline
 PYTHONHASHSEED=0 pytest -q --durations=5 # exactly what CI runs
-python3 mana_model.py selftest           # same suite via the CLI
 grep -rn "filter makes no black" tests/  # find a case by its label
 pytest -k "filter and makes and no and black"   # -k needs and-joined tokens
 
@@ -55,9 +54,8 @@ python3 -m mtg_utils --help              # equivalent entry point
 - `--format` changes what a check MEANS: deck size, legality key, table size. It
   defaults to `commander`. `formats.py` is the whole table. Check a new key
   against a live record: a guessed one reads as "every card is illegal".
-- Network subcommands: `ceiling`, `floor`, `calibrate`, `combos`, `contention`,
-  `diff`, `moxfield`, `pass` and `write --arena`. `roster` and `primer` go out
-  on a Scryfall cache miss. The rest run off the cache.
+- Network subcommands: `ceiling`, `floor`, `calibrate`, `combos`, `diff`,
+  `moxfield` and `pass`. `roster` and `primer` go out on a Scryfall cache miss. The rest run off the cache.
 
 ## Architecture
 
@@ -90,9 +88,8 @@ inside a printer.
 
 Fetching is not computing: printers may call out. These do, and the list must
 stay complete, because it is what gets grepped: `report_roster`, `report_own`,
-`report_contention`, `report_combos`, `report_diff`, `report_ceiling`,
-`report_floor`, `report_calibrate`, `report_pass`, plus `write --arena` through
-`arena_printings` in the CLI. `report_calibrate` is the one printer that also
+`report_combos`, `report_diff`, `report_ceiling`, `report_floor`,
+`report_calibrate`, `report_pass`. `report_calibrate` is the one printer that also
 measures; leave it whole.
 
 ### castability.py is written for speed
@@ -128,19 +125,19 @@ correctness constraints. Read #18 and #29 before touching it.
 | `sources/arena.py` | the `(SET) NUMBER` an Arena line needs; `pick_arena_printing` is pure so it can be tested |
 | `report/mana.py` | `mana`, `variants`, the named swap: everything Monte Carlo |
 | `report/deck.py` | `verify`, `skeleton`, `roster`, `combos`, `primer`, `floor` |
-| `report/own.py` | `own` and its Arena wildcards, `contention`, `ceiling` |
+| `report/own.py` | `own` and its Arena wildcards, `ceiling` |
 | `report/live.py` | `diff`, `calibrate` |
 | `report/deck_pass.py` | `pass` |
 
 - A new printer must be added to `__all__` in `report/__init__.py`.
 - Constants live with their consumer, not in a shared module.
-- `mana_model.py` is the entry point and a shim: `import mana_model` must keep
-  exposing everything the original single file did.
-- **The CLI and library surface only grows.** Adding a subcommand or flag is
-  fine and costs one `--help` snapshot; renaming or removing one is not. A new
-  flag must default to what the tool already did. The exceptions, both on
-  purpose, are `--cedh` (#28) and `hypergeometric`, which raises a message
-  naming its replacement.
+- `mana_model.py` is the entry point and a shim: `import mana_model` exposes
+  everything `mtg_utils` does.
+- **A command, flag or library name goes only on purpose.** Removing one needs a
+  `KNOWN_ISSUES.md` entry saying why and what replaces it, and a removed command
+  names that replacement and exits 2 for one release (`REMOVED` in `cli.py`).
+  Never rename one in passing. A new flag must default to what the tool already
+  did.
 - The `--help` banner is `mtg_utils.__doc__`. Do not switch it to `cli.py`'s own
   `__doc__`.
 
@@ -174,8 +171,7 @@ correctness constraints. Read #18 and #29 before touching it.
 
 ## Constraints that will re-break if "modernised"
 
-- **Standard library only.** `pytest` is the sole dev dependency, imported
-  lazily inside `selftest`.
+- **Standard library only.** `pytest` is the sole dev dependency.
 - **Call Moxfield with `curl` and a full Chrome User-Agent.** `urllib` gets a
   403 whatever its headers. Behind a TLS-terminating proxy, so does `curl`.
 - **Scryfall limits differ by endpoint.** `/cards/collection` takes 0.1–0.2s

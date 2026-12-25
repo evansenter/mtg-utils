@@ -1,6 +1,6 @@
-"""Ownership printers: what you have, what competes for it, what to add.
+"""Ownership printers: what you have and what to add.
 
-All three read the ManaBox collection. `ceiling` also reaches EDHREC
+Both `own` and `ceiling` read the ManaBox collection. `ceiling` also reaches EDHREC
 and Commander Spellbook, and cross-references the roster walk; see
 mtg_utils/sources/ for the traps each one carries.
 
@@ -9,16 +9,13 @@ reads no collection and prices no purchase, so it sits in report/deck.py with
 the rest of that question. The two share their fetch through
 mtg_utils/sources/ranking.py rather than through this file.
 """
-import time
-from mtg_utils.analysis import (ARENA_RARITIES, BUY_BUCKETS, buy_list,
-                                ceiling_audit, collapse_temps,
-                                combo_completions, decisions_audit,
+from mtg_utils.analysis import (ARENA_RARITIES, BUY_BUCKETS, CEILING_BAR,
+                                buy_list, ceiling_audit, combo_completions,
                                 wildcard_cost)
 from mtg_utils.cards import front_name
-from mtg_utils.decklist import as_cmdrs, read_decisions
+from mtg_utils.decklist import as_cmdrs
 from mtg_utils.sources.collection import load_collection
 from mtg_utils.sources.edhrec import PAGE_CAP
-from mtg_utils.sources.moxfield import moxfield_deck
 from mtg_utils.formats import spec as format_spec
 from mtg_utils.sources.ranking import (fetch_ranking, page_note,
                                        page_too_thin,
@@ -34,19 +31,6 @@ COMBO_LINES = 2
 
 
 PRODUCES_SHOWN = 2
-
-
-def _decision_lines(notes):
-    """A card's decision notes, one line each.
-
-    ANNOTATES, NEVER SUPPRESSES -- the rule the whole feature turns on. The
-    proposal that prompted this wanted rejected rows hidden behind a flag, and
-    hiding is the one thing a note must not do: a stale CUT would silently
-    remove a card that has since become right, and a shorter table reads as
-    less work to do. The row still prints, with the reason attached, and the
-    reader decides.
-    """
-    return [f"{d['verdict']} {d['reason']}" for d in notes]
 
 
 def _roster_line(note):
@@ -108,12 +92,12 @@ def report_arena_wildcards(cmdr, entries, scry):
               f"because Scryfall does not know the name: "
               f"{', '.join(n for n, _q in w['unresolved'])}")
     # The caveat is the honest half of an offline answer. Resolving the Arena
-    # printing is a search per card, which `write --arena` does and this does
+    # printing is a search per card, which `pass --arena` does and this does
     # not -- so a card reprinted at a different rarity is priced at whichever
     # printing the cache happens to hold.
     print("  Rarity is the CACHED printing's, not necessarily the Arena "
           "printing's:\n  a card reprinted at a different rarity costs a "
-          "different wildcard.\n  `write --arena` resolves the Arena printing "
+          "different wildcard.\n  `pass --arena --out` resolves the Arena printing "
           "itself.")
     return w
 
@@ -142,52 +126,9 @@ def report_own(cmdr, entries, scry):
     print("  Null usd (Reserved List / promo): re-query !\"Name\" with order=eur&unique=prints")
 
 
-def report_contention(cmdr, entries, other_ids, arena=False):
-    """Owned copies against the physical decks that want them.
-
-    DECLINES on Arena rather than producing a table. Contention is a question
-    about physical cards moving between sleeved decks: on Arena a card in one
-    deck is in every deck that wants it, so every row would read "no
-    contention" and the report would be a page of reassurance about a
-    constraint that does not exist. An empty table and an inapplicable
-    question look identical, and only one of them is worth printing.
-    """
-    if arena:
-        print("\n=== CONTENTION ===")
-        print("  Not applicable on Arena: a card in your collection is "
-              "available to every\n  deck at once, so there is nothing to "
-              "contend over. `own --arena` is the\n  question that survives "
-              "-- what the list costs in wildcards.")
-        return None
-    owned = load_collection()
-    use = {}
-    for pid in other_ids:
-        name, cmdrs, main = moxfield_deck(pid)
-        use[name or pid] = {front_name(k).lower() for k in [*main, *cmdrs]}
-        time.sleep(0.4)
-    dropped = sorted(set(use) - set(collapse_temps(use)))
-    use = collapse_temps(use)
-    if dropped:
-        print(f"\n  (collapsed into their main lists, not counted as separate "
-              f"physical decks: {', '.join(dropped)})")
-    print("\n=== CONTENTION (owned copies vs physical decks wanting the card) ===")
-    hit = False
-    for n in as_cmdrs(cmdr) + list(entries):
-        o = owned.get(n.lower(), 0)
-        if o == 0:
-            continue
-        others = [l for l, s in use.items() if front_name(n).lower() in s]
-        if len(others) + 1 > o:
-            hit = True
-            print(f"  {n:30s} owned {o} | also in: {', '.join(sorted(others))}")
-    if not hit:
-        print("  none — every owned card here has enough copies")
-    print("  (Contention is an OUTPUT. It never decides a slot.)")
-
-
 def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None, *,
-                   threshold=50.0, sort="inclusion", combos=True,
-                   decklist=None, fmt=None, page=None):
+                   threshold=CEILING_BAR, sort="inclusion", combos=True,
+                   fmt=None, page=None):
     """Collection-ceiling audit: what is above the bar and not in the list.
 
     NETWORK unless both caches already hold what it needs, following the
@@ -252,11 +193,6 @@ def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None, *,
     # A Spellbook outage must not take `ceiling` down with it, and must not
     # quietly turn into "no combos found" either -- an unrun check and a clean
     # result are the same empty column.
-    # Notes live in the decklist file, so they are read from it rather than
-    # from a store keyed on the commander. `decklist` is optional: every other
-    # caller of report_ceiling predates notes and must keep working.
-    decisions = decisions_audit(read_decisions(decklist) if decklist else [],
-                                cmdr, entries)
     completions, combo_note = {}, None
     if combos:
         try:
@@ -290,9 +226,6 @@ def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None, *,
         syn = "-" if m.get("synergy") is None else f"{m['synergy']:+.3f}"
         print(f"  {m['name'][:34]:34s} {m['inclusion']:6.1f}% {syn:>7} {n_of:>13} "
               f"{m['owned']:>4}  {price}")
-        for line in _decision_lines(decisions["by_card"].get(
-                front_name(m["name"]).lower(), [])):
-            print(f"      {line}")
         roster_line = _roster_line(m.get("roster"))
         if roster_line:
             print(f"      {roster_line}")
@@ -308,20 +241,6 @@ def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None, *,
     print(f"\n  {len(a['missing'])} missing above the bar, "
           f"{a['owned_count']} already owned; "
           f"buy total ${a['buy_total']:.2f}")
-    # The staleness report is the falsifiable half, and it is printed whether
-    # or not the stale note's card came up in this run -- a note nobody is
-    # looking at is exactly the one that rots.
-    if decisions["readmitted"]:
-        print(f"\n  NOTES THAT NOW CONTRADICT THE LIST "
-              f"({len(decisions['readmitted'])}):")
-        for d in decisions["readmitted"]:
-            print(f"    line {d['line']}: {d['card']} is marked {d['verdict']} "
-                  f"and is IN the deck")
-    if decisions["stale"]:
-        print(f"\n  NOTES WHOSE REASON HAS EXPIRED ({len(decisions['stale'])}):")
-        for d in decisions["stale"]:
-            print(f"    line {d['line']}: {d['card']} -- reason cites "
-                  f"{', '.join(d['gone'])}, no longer in the deck")
     downgrades = sum(1 for m in a["missing"] if _roster_line(m.get("roster")))
     if downgrades:
         # Said once at the bottom as well as inline, because the land rows are

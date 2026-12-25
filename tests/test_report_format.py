@@ -15,7 +15,6 @@ currently lives.
 import json
 import os
 import re
-import time
 from collections import Counter
 
 import pytest
@@ -170,83 +169,6 @@ def test_diff_flags_a_commander_change(report, monkeypatch, capsys):
     report.report_diff("Cmdr", Counter({"Island": 9}), "abc")
     out = capsys.readouterr().out
     assert "COMMANDER DIFFERS: local ['Cmdr'] | live ['Other']" in out
-
-
-# ============================================================ report_contention
-def test_contention_collapses_a_temp(report, monkeypatch, capsys):
-    """contention/a Temp is not a second physical deck
-
-    Counting a Temp separately made every shared card look contended and
-    turned an output into a phantom purchase line.
-    """
-    decks = {"m1": ("Muldrotha [Bracket 3]", [], {"Sol Ring": 1}),
-             "m2": ("Muldrotha [Bracket 3 Temp]", [], {"Sol Ring": 1}),
-             "t1": ("Teval [B4]", [], {"Sol Ring": 1})}
-    patch_everywhere(monkeypatch, "moxfield_deck", lambda i: decks[i])
-    patch_everywhere(monkeypatch, "load_collection", lambda *a, **k: {"sol ring": 2})
-    # Patch the time MODULE, not `report.time`: the latter only resolves
-    # while the printer's module happens to expose it, and `time.sleep` is a
-    # shared global either way.
-    monkeypatch.setattr(time, "sleep", lambda *_: None)
-    report.report_contention("Cmdr", Counter({"Sol Ring": 1}), ["m1", "m2", "t1"])
-    out = capsys.readouterr().out
-    assert "Muldrotha [Bracket 3 Temp]" in out.split("===")[0]     # named as collapsed
-
-    # Match the WHOLE line. A substring check here is decorative: sorted()
-    # puts "Muldrotha [Bracket 3 Temp]" BEFORE "Muldrotha [Bracket 3]",
-    # because " " sorts before "]", so the uncollapsed output still ends
-    # "...Muldrotha [Bracket 3], Teval [B4]" and an `in` check passes with
-    # the collapse removed. Found by mutation-checking this test, not by
-    # reading it.
-    line = [l for l in out.splitlines() if "owned 2" in l]
-    assert line == ["  Sol Ring                       owned 2 | also in: "
-                    "Muldrotha [Bracket 3], Teval [B4]"], line
-    assert "Contention is an OUTPUT. It never decides a slot." in out
-
-
-def test_contention_sees_a_front_face_card_in_a_moxfield_deck(
-        report, monkeypatch, capsys):
-    """contention/front face here, full name on Moxfield
-
-    The two never matched, so the report said nothing was contended.
-    """
-    full = "Agadeem's Awakening // Agadeem, the Undercrypt"
-    patch_everywhere(monkeypatch, "moxfield_deck",
-                     lambda i: ("Teval", [], {full: 1}))
-    patch_everywhere(monkeypatch, "load_collection",
-                     lambda *a, **k: {full.lower(): 1, "agadeem's awakening": 1})
-    monkeypatch.setattr(time, "sleep", lambda *_: None)
-    report.report_contention("Cmdr", Counter({"Agadeem's Awakening": 1}), ["t1"])
-    out = capsys.readouterr().out
-    assert "owned 1 | also in: Teval" in out
-    assert "none" not in out
-
-
-def test_a_deck_named_tempo_is_not_a_temp(mm):
-    """contention/Temp is a TAG, not a substring
-
-    "temp" was matched anywhere in the name, so a main deck called "Tempo
-    ..." was never recognised as a main and its own Temp was never
-    collapsed into it -- every shared card counted twice.
-    """
-    use = {"Tempo Storm [B3]": {"Sol Ring"},
-           "Tempo Storm [B3 Temp]": {"Sol Ring"},
-           "Temporal Loop": {"Sol Ring"}}
-    assert set(mm.collapse_temps(use)) == {"Tempo Storm [B3]", "Temporal Loop"}
-
-
-def test_contention_says_none_when_supply_is_fine(report, monkeypatch, capsys):
-    """contention/none when every owned card has enough copies"""
-    patch_everywhere(monkeypatch, "moxfield_deck",
-                        lambda i: ("Other", [], {"Sol Ring": 1}))
-    patch_everywhere(monkeypatch, "load_collection", lambda *a, **k: {"sol ring": 9})
-    # Patch the time MODULE, not `report.time`: the latter only resolves
-    # while the printer's module happens to expose it, and `time.sleep` is a
-    # shared global either way.
-    monkeypatch.setattr(time, "sleep", lambda *_: None)
-    report.report_contention("Cmdr", Counter({"Sol Ring": 1}), ["x"])
-    out = capsys.readouterr().out
-    assert "none — every owned card here has enough copies" in out
 
 
 # ============================================================ report_combos

@@ -9,9 +9,10 @@ from mtg_utils.analysis import (analyse_mana, buy_list, commander_lines,
                                 compare_swap, verify)
 from mtg_utils.castability import PLAYSIM_TURNS
 from mtg_utils.deck_pass import combo_changes, pass_failures, same_deck
-from mtg_utils.decklist import (apply_swaps, decision_lines, flat, read_decklist,
+from mtg_utils.decklist import (apply_swaps, flat, read_decklist,
                                 repeatable_adds, write_arena_deck, write_deck)
 from mtg_utils.formats import deck_size
+from mtg_utils.report.deck import bracket_line
 from mtg_utils.report.mana import _swap_row
 from mtg_utils.sources.arena import arena_printings
 from mtg_utils.sources.collection import load_collection
@@ -76,7 +77,7 @@ def _combo_check(asked, swaps):
             + [f"combo lost: {x}" for x in c["lost"]])
 
 
-def _write(path, out, cmdr, before, after, size, fmt, arena_cache):
+def _write(out, cmdr, before, after, size, fmt, arena_cache):
     """Write `after` to `out` and read it back, or raise SystemExit.
 
     Built beside `out` and moved over it once it has read back, so a deck that
@@ -95,8 +96,7 @@ def _write(path, out, cmdr, before, after, size, fmt, arena_cache):
                 write_arena_deck(cmdr, after, tmp, prints,
                                  list(after - before), size=size, fmt=fmt)
             else:
-                write_deck(cmdr, after, tmp, size=size, fmt=fmt,
-                           notes=decision_lines(path))
+                write_deck(cmdr, after, tmp, size=size, fmt=fmt)
                 if not same_deck(cmdr, after, *read_decklist(tmp)):
                     raise SystemExit("the file does not read back as the deck")
         os.replace(tmp, out)
@@ -123,6 +123,8 @@ def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
     except SystemExit as e:
         return [str(e).removeprefix("--swap: ")], []
     v = verify(cmdr, after, scry, fmt)
+    if v["bracket_floor"]:
+        print(bracket_line(v))
     failures = pass_failures(v, size, fmt, bracket)
     # An add that a later swap cut again is in neither deck, so verify never
     # saw it, and the comparison cannot run without it.
@@ -153,7 +155,7 @@ def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
                 + f": {_names(sorted(n for n, _p, _r in cards))}")
     if out:
         try:
-            _write(path, out, cmdr, entries, after, size, fmt, arena_cache)
+            _write(out, cmdr, entries, after, size, fmt, arena_cache)
         except SystemExit as e:
             return [str(e)], warnings
         print(f"  wrote {out}, read back ok")
