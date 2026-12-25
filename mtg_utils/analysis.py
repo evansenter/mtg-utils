@@ -3,6 +3,7 @@ import math
 import random
 import re
 
+from mtg_utils.brackets import bracket_floor, game_changer, is_fast_mana
 from mtg_utils.cards import (enters_tapped_turn, front,
                              front_name, has_land_back,
                              is_front_land, is_tapped_fetcher, land_face,
@@ -34,7 +35,8 @@ def verify(cmdr, entries, scry, fmt=None):
     cmdrs = as_cmdrs(cmdr)
     names = flat(cmdr, entries)
     total = len(names)
-    gc, illegal, ci_bad = [], [], []
+    gc, now_gc, stale_gc, illegal, ci_bad = [], [], [], [], []
+    unread = 0
     ident = set()
     for cn in cmdrs:
         if scry.get(cn.lower()):
@@ -46,13 +48,20 @@ def verify(cmdr, entries, scry, fmt=None):
     for n, q in list(entries.items()) + [(cn, 1) for cn in cmdrs]:
         c = scry.get(n.lower())
         if not c:
-            illegal.append((n, "NOT FOUND")); continue
+            illegal.append((n, "NOT FOUND"))
+            unread += q
+            continue
         if c["legalities"].get(legality) != "legal":
             illegal.append((n, c["legalities"].get(legality, "no such format")))
         if set(c["color_identity"]) - ident:
             ci_bad.append((n, "".join(c["color_identity"])))
         if c.get("game_changer"):
             gc.append(n)
+        counts, stale = game_changer(n, c.get("game_changer"))
+        if counts:
+            now_gc.append(n)
+        if stale:
+            stale_gc.append(n)
         # An MDFC land back is classified with the front-face lands, because
         # build_land_profiles scores it off the same face: 35 of the 50
         # commander-legal ones enter tapped outright, and this header called
@@ -103,7 +112,12 @@ def verify(cmdr, entries, scry, fmt=None):
             elif cm:
                 cond.append((n, cm))
                 cond_n += q
+    fast = sorted(n for n in now_gc if is_fast_mana(n))
     return {"total": total, "lands": lands, "mdfc_land_backs": mdfc,
+            "fast_mana": fast, "stale_game_changers": sorted(stale_gc),
+            "bracket_cards": len(now_gc), "not_found": unread,
+            "bracket_floor": (bracket_floor(len(now_gc), len(fast))
+                              if legality == "commander" else None),
             "nonland": nonland, "avg_mv": mv_sum / nonland if nonland else 0,
             "game_changers": sorted(gc), "illegal": illegal,
             "ci_violations": ci_bad, "truly_tapped": truly,

@@ -145,7 +145,7 @@ def _patch(mm, monkeypatch, bundle, scry=None):
     from conftest import load_fixture_collection
     patch_everywhere(monkeypatch, "load_collection", load_fixture_collection)
     patch_everywhere(monkeypatch, "fetch_ranking",
-                     lambda cmdrs, rec_cache=None, cedh=False: bundle)
+                     lambda *a, **kw: bundle)
     patch_everywhere(monkeypatch, "scry_fetch",
                      lambda names, path=None: (dict(scry or {}), []))
     patch_everywhere(monkeypatch, "spellbook",

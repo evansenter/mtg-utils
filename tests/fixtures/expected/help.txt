@@ -7,7 +7,8 @@ usage: mana_model.py [-h] [--cache CACHE] [--sims SIMS] [--trials TRIALS]
                      [--sort {inclusion,synergy}] [--primer PRIMER]
                      [--swap SWAP] [--format {brawl,commander,standardbrawl}]
                      [--arena] [--turns TURNS] [--lines LINES]
-                     [--colours COLOURS] [--size SIZE]
+                     [--colours COLOURS] [--size SIZE] [--bracket {1,2,3,4,5}]
+                     [--page {exhibition,core,upgraded,optimized,cedh}]
                      {fetch,verify,mana,variants,combos,own,contention,moxfield,write,audit,roster,diff,selftest,calibrate,ceiling,floor,skeleton,primer}
                      [target]
 
@@ -38,7 +39,8 @@ every time. Ownership reads a ManaBox CSV export: --collection.
 Subcommands
 -----------
   fetch       build/refresh the Scryfall cache for a decklist
-  verify      count, legality, colour identity, Game Changers, average MV
+  verify      count, legality, colour identity, Game Changers and the lowest
+              official bracket they allow, average MV
   mana        sources model + play simulation, worst lines first, with the
               tapped-land classes and the mulligan floor
   roster      land roster walk: every cycle slot, IN / benched / buy
@@ -138,3 +140,10 @@ options:
                         never widens
   --size SIZE           verify/write: expected total cards including
                         commanders; defaults to the --format's size
+  --bracket {1,2,3,4,5}
+                        verify: the official bracket this deck is meant for;
+                        exits 2 when its Game Changers rule that out or a card
+                        is not found
+  --page {exhibition,core,upgraded,optimized,cedh}
+                        ceiling/floor: read EDHREC's page for one bracket, by
+                        EDHREC's own label, instead of all decks

@@ -20,6 +20,7 @@ from mtg_utils.report import (report_arena_wildcards, report_calibrate,
                               report_swap, report_variants, report_verify)
 from mtg_utils.sources import collection
 from mtg_utils.sources.arena import arena_printings
+from mtg_utils.sources.edhrec import EDHREC_PAGES
 from mtg_utils.sources.moxfield import moxfield_deck
 from mtg_utils.sources.scryfall import scry_fetch
 
@@ -170,7 +171,19 @@ def main():
     ap.add_argument("--size", type=int, default=None,
                     help="verify/write: expected total cards including "
                          "commanders; defaults to the --format's size")
+    ap.add_argument("--bracket", type=int, choices=[1, 2, 3, 4, 5], default=None,
+                    help="verify: the official bracket this deck is meant "
+                         "for; exits 2 when its Game Changers rule that out "
+                         "or a card is not found")
+    ap.add_argument("--page", choices=EDHREC_PAGES, default=None,
+                    help="ceiling/floor: read EDHREC's page for one bracket, "
+                         "by EDHREC's own label, instead of all decks")
     a = ap.parse_args()
+    if a.bracket and a.fmt != "commander":
+        ap.error("--bracket is a Commander rule; drop it or the --format")
+    if a.page and a.cedh:
+        ap.error("--page picks an EDHREC page and --cedh reads edhtop16; "
+                 "use one of them (EDHREC's own cEDH page is --page=cedh)")
     # Checked here, before anything prints: under `audit` the verify block
     # runs first, and a horizon the simulation cannot hold would otherwise
     # fail after output that reads like a normal run.
@@ -234,7 +247,13 @@ def main():
                    if a.cmd in ("mana", "audit") else ())
 
     if a.cmd in ("verify", "audit"):
-        report_verify(cmdr, entries, scry, a.fmt, size)
+        v = report_verify(cmdr, entries, scry, a.fmt, size, a.bracket)
+        # `audit` goes on to its other reports and always exits 0.
+        # A card nobody could look up might be a Game Changer, so a list
+        # holding one has not been shown to fit.
+        if a.cmd == "verify" and a.bracket and (
+                v["bracket_floor"] > a.bracket or v["not_found"]):
+            sys.exit(2)
     if a.cmd in ("mana", "audit"):
         report_mana(cmdr, entries, scry, a.sims, a.trials, a.seed,
                     reps=a.reps, turns=a.turns, fmt=a.fmt, jobs=a.jobs,
@@ -251,12 +270,13 @@ def main():
                                     a.cache)["ok"] else 2)
     if a.cmd == "ceiling":
         report_ceiling(cmdr, entries, scry, a.cache, a.rec_cache, a.cedh,
-                       a.bar, a.sort, not a.no_combos, a.target, a.fmt)
+                       a.bar, a.sort, not a.no_combos, a.target, a.fmt,
+                       page=a.page)
     if a.cmd == "floor":
         # No --cache here, unlike `ceiling`: every card floor ranks is in the
         # decklist, so the fetch above already has its type line.
         report_floor(cmdr, entries, scry, a.rec_cache, a.cedh, a.bar, a.sort,
-                     a.fmt)
+                     a.fmt, page=a.page)
     if a.cmd in ("roster", "audit"):
         report_roster(cmdr, entries, scry, a.cache, a.fmt, a.colours)
     if a.cmd == "variants":

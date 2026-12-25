@@ -40,6 +40,12 @@ EDHREC_JSON = "https://json.edhrec.com/pages"
 PAGE_CAP = 50
 
 
+# EDHREC's own bracket labels, each a page under the commander's. They are not
+# the official brackets: EDHREC sorts decks its own way, and these names were
+# in use before the rules of 2026-12-14 redrew the lines.
+EDHREC_PAGES = ("exhibition", "core", "upgraded", "optimized", "cedh")
+
+
 def edhrec_slug(name):
     """Commander name -> EDHREC slug.
 
@@ -106,7 +112,9 @@ def edhrec_fetch(slug, cache_path=None, page="commanders"):
                 time.sleep(1)
         if not isinstance(data, dict) or "redirect" not in data:
             break
-        slug = data["redirect"].rstrip("/").split("/")[-1]
+        # Everything after the page, so `.../tymna-.../optimized` keeps its
+        # last part: taking only that would ask for a commander "optimized".
+        slug = data["redirect"].strip("/").removeprefix(f"{page}/")
         time.sleep(0.2)
     if data is None:
         return None

@@ -21,7 +21,8 @@ from mtg_utils.sources.edhrec import PAGE_CAP
 from mtg_utils.sources.edhtop16 import MIN_ENTRIES
 from mtg_utils.sources.moxfield import moxfield_deck
 from mtg_utils.formats import spec as format_spec
-from mtg_utils.sources.ranking import (SOURCE_LABEL, fetch_ranking,
+from mtg_utils.sources.ranking import (SOURCE_LABEL, fetch_ranking, page_note,
+                                       page_too_thin,
                                         population_mismatch)
 from mtg_utils.sources.scryfall import scry_fetch
 from mtg_utils.sources.spellbook import spellbook
@@ -187,7 +188,7 @@ def report_contention(cmdr, entries, other_ids, arena=False):
 
 def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None, cedh=False,
                    threshold=50.0, sort="inclusion", combos=True,
-                   decklist=None, fmt=None):
+                   decklist=None, fmt=None, page=None):
     """Collection-ceiling audit: what is above the bar and not in the list.
 
     NETWORK unless both caches already hold what it needs, following the
@@ -205,15 +206,18 @@ def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None, cedh=False,
     # with `floor` -- see mtg_utils/sources/ranking.py. Only the guards that
     # sit AFTER the header line are still here, because that is where they
     # print.
-    rank = fetch_ranking(cmdrs, rec_cache, cedh)
+    rank = fetch_ranking(cmdrs, rec_cache, cedh, page)
     rows, capped = rank["rows"], rank["capped"]
     n_entries, slug = rank["n_entries"], rank["label"]
     print(f"\n=== CEILING vs {SOURCE_LABEL[rank['source']]}: {slug} ===")
     # Immediately under the header, before a single figure is printed. A
     # caveat below the table is a caveat read after the reader has already
     # believed the percentages.
-    for line in population_mismatch(rank["source"], fmt):
+    for line in [*page_note(rank), *population_mismatch(rank["source"], fmt)]:
         print(line)
+    if page_too_thin(rank):
+        print(page_too_thin(rank))
+        return None
     if rank["source"] == "edhtop16":
         # The entry count sits beside every percentage, never behind it. At
         # four entries every card is 25/50/75/100% and the table would read

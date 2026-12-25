@@ -235,7 +235,7 @@ five points; `KNOWN_ISSUES.md` #13 records them instead.
 | Command | What it does |
 |---|---|
 | `fetch` | Build or refresh the Scryfall cache for a decklist |
-| `verify` | Count, legality, colour identity, Game Changers, average MV |
+| `verify` | Count, legality, colour identity, Game Changers, official bracket, average MV |
 | `mana` | The full mana pass: sources model + play simulation, with the tapped-land classes and the mulligan floor |
 | `skeleton` | Slot budget and curve: `100 = commanders + lands + non-land`, asserted |
 | `roster` | The roster walk: every cycle slot, IN / benched / buy |
@@ -303,12 +303,31 @@ heuristic this repo would have to invent, so they are absent and said to be
 absent. The one functional count is measured: accelerants come from the same
 gate the mana models use.
 
+### `verify --bracket` — does the list fit its bracket
+
+```
+python3 mana_model.py verify deck.txt --bracket 3     # exits 2 if it does not
+```
+
+`verify` prints the lowest official Commander bracket that a list's Game
+Changers and permanent fast mana allow, under the rules of 14 December 2026. It
+is a floor: two-card combos, extra turns and mass land denial also count, and
+are not checked. A Scryfall cache from before those rules has old Game Changer
+flags, so `verify` corrects the cards that update added or removed and names
+them. A card Scryfall cannot find also fails `--bracket`.
+
 ### `ceiling` — what is above the bar and missing
 
 ```
 python3 mana_model.py ceiling deck.txt --rec-cache edhrec.json --bar 65
+python3 mana_model.py ceiling deck.txt --page optimized  # EDHREC's page for one bracket
 python3 mana_model.py ceiling deck.txt --cedh          # edhtop16 instead, cache only
 ```
+
+**The default page covers every deck for the commander**, so on a stronger list
+it can find nothing missing. `--page` reads EDHREC's page for one bracket
+(`exhibition`, `core`, `upgraded`, `optimized`, `cedh`), in `ceiling` and in
+`floor`. Those are EDHREC's own labels, not the official brackets.
 
 **`--cedh` works only from an existing `--rec-cache`.** edhtop16 stopped
 accepting queries from outside its own site in late 2026. For any commander not
