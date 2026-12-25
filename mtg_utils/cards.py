@@ -86,7 +86,7 @@ def front_name(name):
 
         decklist   "Agadeem's Awakening // Agadeem, the Undercrypt"
         EDHREC     "Agadeem's Awakening"                    front face only
-        edhtop16   "Sink into Stupor // Soporific Springs"   full name
+        Spellbook  "Sink into Stupor // Soporific Springs"   full name
 
     so a comparison written against one source is wrong against another.
     Reducing both sides is the only thing that works, and doing it by hand at

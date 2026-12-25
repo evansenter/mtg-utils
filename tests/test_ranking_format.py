@@ -35,33 +35,18 @@ def _rows(*names):
 
 
 # --- the population warning --------------------------------------------
-@pytest.mark.parametrize("source,fmt,wanted", [
-    ("edhrec", None, False),
-    ("edhrec", "commander", False),
-    ("edhrec", "standardbrawl", True),
-    ("edhtop16", "brawl", True),
+@pytest.mark.parametrize("fmt,wanted", [
+    (None, False), ("commander", False), ("standardbrawl", True),
+    ("brawl", True),
 ], ids=["rank/commander gets no warning", "rank/explicit commander gets none",
         "rank/standard brawl is warned about",
-        "rank/brawl is warned about on edhtop16"])
-def test_population_mismatch(mm, source, fmt, wanted):
-    lines = mm.population_mismatch(source, fmt)
+        "rank/brawl is warned about"])
+def test_population_mismatch(mm, fmt, wanted):
+    lines = mm.population_mismatch(fmt)
     assert bool(lines) is wanted
     if wanted:
         assert lines[0].startswith("  POPULATION IS COMMANDER, NOT ")
         assert "archetype signal" in lines[1]
-
-
-def test_the_warning_names_the_source_it_came_from(mm):
-    """rank/each source explains its own population
-
-    "EDHREC has no Standard Brawl page" and "edhtop16 counts Commander
-    tournament entries" are different facts, and a reader deciding whether to
-    trust the table needs the one that applies.
-    """
-    rec = mm.population_mismatch("edhrec", "standardbrawl")[0]
-    top = mm.population_mismatch("edhtop16", "standardbrawl")[0]
-    assert "has no Standard Brawl page" in rec
-    assert "tournament entries" in top
 
 
 # --- the ceiling filter ------------------------------------------------
@@ -126,11 +111,10 @@ def test_says_illegal_is_false_when_the_record_is_silent(mm):
 
 
 # --- what the printers actually print ----------------------------------
-def _bundle(source="edhrec", rows=None):
-    return {"source": source, "label": "terra-magical-adept",
+def _bundle(rows=None):
+    return {"label": "terra-magical-adept",
             "rows": rows if rows is not None else _rows("Sol Ring", "Abrade"),
-            "capped": [], "floors": {}, "n_entries": None,
-            "exhaustive": source == "edhtop16"}
+            "capped": [], "floors": {}}
 
 
 def _patch(mm, monkeypatch, bundle, scry=None):
@@ -161,7 +145,7 @@ def test_ceiling_prints_the_warning_above_the_table(mm, monkeypatch, capsys):
     import mtg_utils.report as report
     scry = {"sol ring": SOL_RING, "abrade": ABRADE}
     _patch(mm, monkeypatch, _bundle(), scry)
-    report.report_ceiling(["Cmdr"], {}, scry, None, None, False, 50.0,
+    report.report_ceiling(["Cmdr"], {}, scry, None, None, 50.0,
                           "inclusion", False, None, "standardbrawl")
     out = capsys.readouterr().out.splitlines()
     assert out[1].startswith("=== CEILING vs EDHREC")
@@ -176,7 +160,7 @@ def test_ceiling_says_nothing_extra_for_commander(mm, monkeypatch, capsys):
     import mtg_utils.report as report
     scry = {"sol ring": SOL_RING, "abrade": ABRADE}
     _patch(mm, monkeypatch, _bundle(), scry)
-    report.report_ceiling(["Cmdr"], {}, scry, None, None, False, 50.0,
+    report.report_ceiling(["Cmdr"], {}, scry, None, None, 50.0,
                           "inclusion", False, None)
     out = capsys.readouterr().out
     assert "POPULATION IS COMMANDER" not in out
@@ -196,8 +180,8 @@ def test_floor_warns_but_drops_nothing(mm, monkeypatch, capsys):
     from collections import Counter
     scry = {"sol ring": SOL_RING}
     _patch(mm, monkeypatch, _bundle(rows=_rows("Sol Ring")), scry)
-    report.report_floor(["Cmdr"], Counter({"Sol Ring": 1}), scry, None, False,
-                        50.0, "inclusion", "standardbrawl")
+    report.report_floor(["Cmdr"], Counter({"Sol Ring": 1}), scry, None, 50.0,
+                        "inclusion", "standardbrawl")
     out = capsys.readouterr().out
     assert "POPULATION IS COMMANDER, NOT STANDARD BRAWL" in out
     assert "Sol Ring" in out

@@ -113,21 +113,8 @@ def test_ceiling_edhrec(mm, request, monkeypatch, tmp_path, offline):
         scry = json.load(f)
     cmdr, entries = mm.read_decklist(os.path.join(FIXTURES, "partner.txt"))
     got = _capture(mm.report_ceiling, cmdr, entries, scry, scry_copy,
-                   os.path.join(FIXTURES, "ceiling.rec.json"), False, 75.0)
+                   os.path.join(FIXTURES, "ceiling.rec.json"), 75.0)
     _check(request, "ceiling", got)
-
-
-def test_ceiling_cedh(mm, request, monkeypatch, tmp_path, offline):
-    patch_everywhere(monkeypatch, "load_collection", load_fixture_collection)
-    patch_everywhere(monkeypatch, "spellbook", lambda c, e, s=None: _combos())
-    scry_copy = os.path.join(str(tmp_path), "ceiling.scry.json")
-    shutil.copyfile(os.path.join(FIXTURES, "ceiling.scry.json"), scry_copy)
-    with open(scry_copy, encoding="utf-8") as f:
-        scry = json.load(f)
-    cmdr, entries = mm.read_decklist(os.path.join(FIXTURES, "partner.txt"))
-    got = _capture(mm.report_ceiling, cmdr, entries, scry, scry_copy,
-                   os.path.join(FIXTURES, "ceiling.top16.json"), True, 90.0)
-    _check(request, "ceiling_cedh", got)
 
 
 def test_floor_edhrec(mm, request, offline):
@@ -140,26 +127,16 @@ def test_floor_edhrec(mm, request, offline):
     point of this report would not appear in the bytes at all.
     """
     cmdr, entries, scry = _deck(mm, "partner")
-    got = _capture(mm.report_floor, cmdr, entries, scry, FLOOR_REC, False, 50.0)
+    got = _capture(mm.report_floor, cmdr, entries, scry, FLOOR_REC, 50.0)
     _check(request, "floor", got)
-
-
-def test_floor_cedh(mm, request, offline):
-    """The other source's rule, pinned as output: an unranked card is a
-    measured 0% with the entry count beside it, and the unranked block is
-    empty and says why."""
-    cmdr, entries, scry = _deck(mm, "partner")
-    got = _capture(mm.report_floor, cmdr, entries, scry,
-                   os.path.join(FIXTURES, "ceiling.top16.json"), True, 50.0)
-    _check(request, "floor_cedh", got)
 
 
 def test_floor_sorted_by_synergy(mm, request, offline):
     """--sort synergy reorders and selects nothing: the bar stays on
     inclusion, so the same rows appear in a different order."""
     cmdr, entries, scry = _deck(mm, "partner")
-    got = _capture(mm.report_floor, cmdr, entries, scry, FLOOR_REC, False,
-                   50.0, "synergy")
+    got = _capture(mm.report_floor, cmdr, entries, scry, FLOOR_REC, 50.0,
+                   "synergy")
     _check(request, "floor_synergy", got)
 
 

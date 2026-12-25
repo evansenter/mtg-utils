@@ -161,11 +161,7 @@ def main():
                          "ceiling, contention, audit, pass); defaults to "
                          "$MTG_COLLECTION")
     ap.add_argument("--rec-cache", default="edhrec.json",
-                    help="ceiling/floor: on-disk cache for EDHREC / edhtop16 pages")
-    ap.add_argument("--cedh", action="store_true",
-                    help="ceiling/floor: use edhtop16 tournament data instead of "
-                         "EDHREC. edhtop16 no longer accepts outside queries, "
-                         "so this works only from an existing --rec-cache")
+                    help="ceiling/floor: on-disk cache for EDHREC pages")
     ap.add_argument("--bar", type=float, default=50.0,
                     help="ceiling: inclusion %% above which a missing card is "
                          "reported; floor: the same line, read the other way "
@@ -230,9 +226,6 @@ def main():
     a = ap.parse_args()
     if a.bracket and a.fmt != "commander":
         ap.error("--bracket is a Commander rule; drop it or the --format")
-    if a.page and a.cedh:
-        ap.error("--page picks an EDHREC page and --cedh reads edhtop16; "
-                 "use one of them (EDHREC's own cEDH page is --page=cedh)")
     # Checked here, before anything prints: under `audit` the verify block
     # runs first, and a horizon the simulation cannot hold would otherwise
     # fail after output that reads like a normal run.
@@ -323,14 +316,14 @@ def main():
         sys.exit(0 if report_primer(cmdr, entries, scry, a.primer,
                                     a.cache)["ok"] else 2)
     if a.cmd == "ceiling":
-        report_ceiling(cmdr, entries, scry, a.cache, a.rec_cache, a.cedh,
-                       a.bar, a.sort, not a.no_combos, a.target, a.fmt,
+        report_ceiling(cmdr, entries, scry, a.cache, a.rec_cache, a.bar,
+                       a.sort, not a.no_combos, a.target, a.fmt,
                        page=a.page)
     if a.cmd == "floor":
         # No --cache here, unlike `ceiling`: every card floor ranks is in the
         # decklist, so the fetch above already has its type line.
-        report_floor(cmdr, entries, scry, a.rec_cache, a.cedh, a.bar, a.sort,
-                     a.fmt, page=a.page)
+        report_floor(cmdr, entries, scry, a.rec_cache, a.bar, a.sort, a.fmt,
+                     page=a.page)
     if a.cmd in ("roster", "audit"):
         report_roster(cmdr, entries, scry, a.cache, a.fmt, a.colours)
     if a.cmd == "variants":

@@ -22,8 +22,7 @@ from mtg_utils.roster import (PAIR_CYCLES, identity_pairs, roster_colours,
                               roster_names, roster_walk)
 from mtg_utils.sources.collection import load_collection
 from mtg_utils.sources.edhrec import PAGE_CAP
-from mtg_utils.sources.edhtop16 import MIN_ENTRIES
-from mtg_utils.sources.ranking import (SOURCE_LABEL, fetch_ranking, page_note,
+from mtg_utils.sources.ranking import (fetch_ranking, page_note,
                                        page_too_thin,
                                         population_mismatch)
 from mtg_utils.sources.scryfall import scry_fetch
@@ -398,7 +397,7 @@ def _floor_ranked_rows(rows, width):
         n_of = f"{r['num_decks']}/{r['potential_decks']}"
         # None prints as "-", never as 0.0. Zero is a MEASURED synergy -- it
         # is exactly what a card played at the same rate everywhere scores --
-        # so the two must not share a rendering. Every --cedh row is unknown.
+        # so the two must not share a rendering.
         syn = "-" if r.get("synergy") is None else f"{r['synergy']:+.3f}"
         print(f"  {_floor_label(r):{width}s} "
               f"{r['inclusion']:5.1f}% {syn:>7} {n_of:>13}  {r['cardlist']}")
@@ -437,8 +436,8 @@ def _floor_unranked_rows(rows, width):
               f"({n} ranked row{'' if n == 1 else 's'}{cap})")
 
 
-def report_floor(cmdr, entries, scry, rec_cache=None, cedh=False,
-                 threshold=50.0, sort="inclusion", fmt=None, page=None):
+def report_floor(cmdr, entries, scry, rec_cache=None, threshold=50.0,
+                 sort="inclusion", fmt=None, page=None):
     """The inverse of `ceiling`: what is IN the list and the population is not.
 
     NETWORK unless `rec_cache` already holds the page, exactly as `ceiling`
@@ -458,52 +457,31 @@ def report_floor(cmdr, entries, scry, rec_cache=None, cedh=False,
     card and see where it sits; a table that silently omits it teaches them
     that absence means "fine to cut".
     """
-    rank = fetch_ranking(as_cmdrs(cmdr), rec_cache, cedh, page)
-    print(f"\n=== FLOOR vs {SOURCE_LABEL[rank['source']]}: {rank['label']} ===")
+    rank = fetch_ranking(as_cmdrs(cmdr), rec_cache, page)
+    print(f"\n=== FLOOR vs EDHREC: {rank['label']} ===")
     # The caveat, and NOT a legality filter. Every card `floor` ranks is
     # already in the list, so there is nothing here to drop -- `verify` is
     # what says whether the list is legal. What the format changes here is
     # what the figures MEAN: a card's inclusion among Commander decks is
     # weak evidence about whether to cut it from a Standard Brawl one, and
     # this command exists to price a cut.
-    for line in [*page_note(rank), *population_mismatch(rank["source"], fmt)]:
+    for line in [*page_note(rank), *population_mismatch(fmt)]:
         print(line)
     if page_too_thin(rank):
         print(page_too_thin(rank))
         return None
-    if rank["source"] == "edhtop16":
-        # The entry count sits beside every percentage, never behind it, for
-        # the same reason it does in `ceiling`: at four entries every card is
-        # 25/50/75/100% and the table reads like a strong signal.
-        print(f"  {rank['n_entries']} tournament entries counted")
-        if rank["n_entries"] < MIN_ENTRIES:
-            print(f"  FEWER THAN {MIN_ENTRIES} ENTRIES -- no percentage is "
-                  f"quoted from this sample.")
-            print("  Run again when the commander has more results, or drop "
-                  "--cedh for EDHREC.")
-            return None
-    # BOTH sources, not just EDHREC. As an `elif` this could never reach the
-    # edhtop16 branch, and the shape it misses is reachable: five or more
-    # entries whose maindecks all come back empty pass the MIN_ENTRIES guard
-    # and rank nothing at all. The mirror of ceiling's empty-page guard, and
-    # it fails louder here -- fall through on EDHREC and every card comes back
-    # unranked with no bound, fall through on edhtop16 and every card is
-    # printed at a measured 0%. Both read as a deck of pure filler, produced
-    # from a payload that told us nothing.
+    # The mirror of ceiling's empty-page guard, and it fails louder here: every
+    # card would come back unranked with no bound, which reads as a deck of
+    # pure filler, produced from a payload that told us nothing.
     if not rank["rows"]:
-        detail = ("That is a fetch or slug problem, not a list the population "
-                  "has never heard of"
-                  if rank["source"] == "edhrec" else
-                  f"{rank['n_entries']} entries came back carrying no "
-                  f"decklists, which is a fetch problem, not a list nobody "
-                  f"plays")
         raise SystemExit(
-            f"{SOURCE_LABEL[rank['source']]} ranked no cards at all for "
-            f"{rank['label']!r}. {detail} -- refusing to price a cut from a "
-            f"source that told us nothing.")
+            f"EDHREC ranked no cards at all for {rank['label']!r}. That is a "
+            f"fetch or slug problem, not a list the population has never "
+            f"heard of -- refusing to price a cut from a source that told us "
+            f"nothing.")
 
     a = floor_audit(cmdr, entries, rank["rows"], rank["floors"], scry,
-                    threshold, sort, rank["exhaustive"], rank["n_entries"])
+                    threshold, sort)
     # Every count below is in CARDS, the units `verify` and `skeleton` report
     # in, so the identity line reconciles against them rather than against a
     # distinct-name total that silently drops duplicate basics.
@@ -527,11 +505,6 @@ def report_floor(cmdr, entries, scry, rec_cache=None, cedh=False,
     print(f"\n  --- NOT RANKED ON THIS PAGE ({c['unranked']}) ---")
     if a["unranked"]:
         _floor_unranked_rows(a["unranked"], width)
-    elif a["exhaustive"]:
-        print("  (none, and there cannot be: this source counts whole "
-              "decklists, so a card")
-        print("  it does not rank was in zero of them and is a measured 0% "
-              "above)")
     else:
         # "could resolve", not "in this list": a name Scryfall does not know
         # never reaches the unranked branch -- it is filed in `unresolved`
@@ -575,32 +548,13 @@ def report_floor(cmdr, entries, scry, rec_cache=None, cedh=False,
         print(f"  {n} card{'' if n == 1 else 's'} in no group at all because "
               f"Scryfall does not know the name: "
               f"{', '.join(_floor_label(u) for u in a['unresolved'])}")
-    # Branched on the source, like the block below it. Printed
-    # unconditionally, a --cedh run justified dropping 38 of 98 cards with a
-    # fact about the OTHER source: edhtop16 counts tournament decklists, where
-    # a land's inclusion is exactly as measured as anything else on the page.
-    # That is the same shape as the two absence conventions this feature is
-    # careful to keep apart -- each is wrong applied to the other source.
-    if a["exhaustive"]:
-        print("  LANDS ARE EXCLUDED, and here that is a choice rather than a "
-              "limit of the data:\n  this source measures a land's inclusion "
-              "exactly as it measures anything else.\n  They are left out so "
-              "a --cedh run cuts from the same set an EDHREC run does, and\n"
-              "  because `roster` ranks a manabase on quality rather than on "
-              "how many play it.")
-    else:
-        print("  LANDS ARE EXCLUDED. EDHREC land data reflects a budget "
-              "population, so inclusion is\n  the wrong instrument for them; "
-              "`roster` is the right one and already walks every slot.")
-    if a["exhaustive"]:
-        print("  This source counts whole decklists, so every figure above "
-              "is measured and a\n  card it does not rank is a real 0%, not "
-              "a card the page stopped short of.")
-    else:
-        print("  A bound is not a figure. EDHREC ranks the top of each "
-              "cardlist and stops, and\n  each list stops at its own depth "
-              "-- so the same absence is worth far more on a\n  short list "
-              "than on a capped one.")
+    print("  LANDS ARE EXCLUDED. EDHREC land data reflects a budget "
+          "population, so inclusion is\n  the wrong instrument for them; "
+          "`roster` is the right one and already walks every slot.")
+    print("  A bound is not a figure. EDHREC ranks the top of each "
+          "cardlist and stops, and\n  each list stops at its own depth "
+          "-- so the same absence is worth far more on a\n  short list "
+          "than on a capped one.")
     # Only the headers a printed row was ACTUALLY bounded by, which is the
     # claim the note makes. `capped` arrives carrying every capped cardlist on
     # the page because that is what `ceiling` needs -- there a card missing

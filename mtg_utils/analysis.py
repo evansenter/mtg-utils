@@ -763,8 +763,8 @@ def ceiling_audit(cmdr, entries, rows, capped, owned, scry, threshold=50.0,
     This is the whole reason the audit belongs in the package: run by hand it
     keyed the deck on the full DFC name while EDHREC returns front faces
     only, and reported a card as missing that was sitting in the list.
-    edhtop16 has the opposite convention -- full "A // B" names -- so a
-    comparison that handles only one of them is wrong against the other.
+    Other sources answer in full "A // B" names, so neither side may be
+    assumed to arrive already reduced.
 
     `capped` is the list of EDHREC cardlists that came back at the display
     cap. It is carried through untouched: a card absent from a capped list is
@@ -772,8 +772,8 @@ def ceiling_audit(cmdr, entries, rows, capped, owned, scry, threshold=50.0,
     other.
 
     `fmt` drops rows that are not legal in it, and COUNTS what it dropped.
-    Both ranking sources are Commander populations -- neither says so
-    anywhere in its payload -- so on any other format a majority of the rows
+    EDHREC ranks a Commander population -- and does not say so anywhere in
+    its payload -- so on any other format a majority of the rows
     above the bar are cards that cannot be registered. Dropped silently they
     would just be a shorter list; counted, the reader can see the filter ran.
     A row whose Scryfall record is missing, or carries no `legalities` block,
@@ -801,12 +801,11 @@ def ceiling_audit(cmdr, entries, rows, capped, owned, scry, threshold=50.0,
                             combos=(completions or {}).get(key, [])))
         missing[-1]["roster"] = land_roster_note(missing[-1], have)
     # A card with no synergy figure sorts LAST under --sort=synergy rather
-    # than at zero. Unknown is not "no synergy": every --cedh row is unknown,
-    # and floating them through the middle of the table on a 0.0 they were
-    # never measured at is how the column would start lying.
+    # than at zero. Unknown is not "no synergy", and floating those rows
+    # through the middle of the table on a 0.0 they were never measured at is
+    # how the column would start lying.
     # Every sort here ends on the name, so the order is total and a rerun
-    # prints the same table. Rows tie constantly -- a --cedh sample of six
-    # decks puts a dozen cards at exactly 100%.
+    # prints the same table. Rows tie constantly on a page with few decks.
     if sort == "synergy":
         missing.sort(key=lambda r: (r.get("synergy") is None,
                                     -(r.get("synergy") or 0.0),
@@ -880,7 +879,7 @@ def display_floor_bound(type_line, floors):
 
 
 def floor_audit(cmdr, entries, rows, floors, scry, threshold=50.0,
-                sort="inclusion", exhaustive=False, sample=None):
+                sort="inclusion"):
     """What the population thinks of the cards this list ALREADY runs.
 
     Pure compute; report_floor only formats it. The inverse of ceiling_audit,
@@ -905,39 +904,21 @@ def floor_audit(cmdr, entries, rows, floors, scry, threshold=50.0,
     `roster` is the right one; `ceiling` already says so on its land rows and
     repeating that judgement here would just be a second, weaker copy of it.
 
-    `exhaustive` is the source distinction. edhtop16 counts whole decklists,
-    so a card it does not rank was in zero of them -- a measured 0%, which
-    belongs in `below` with a real ratio beside it. EDHREC ranks the top of
-    each cardlist and stops, so absence there is a bound and can never be
-    turned into a number. See mtg_utils/sources/ranking.py.
-
-    `sample` is the denominator those zeroes are quoted against: how many
-    decklists the source counted. Passed in rather than read off a ranked row,
-    because a zero row is exactly the case where there might not BE one -- five
-    tournament entries whose maindecks all came back empty pass the
-    MIN_ENTRIES guard and rank nothing, and the denominator then fell to None
-    and printed every card in the list at `0/None`.
+    EDHREC ranks the top of each cardlist and stops, so absence is a bound
+    and can never be turned into a number.
     """
     have_cmdr = {front_name(n).lower() for n in as_cmdrs(cmdr)}
     ranked = {}
     for r in rows:
         key = front_name(r["name"]).lower()
         prev = ranked.get(key)
-        # The max-inclusion branch guards HAND-BUILT rows, not anything either
+        # The max-inclusion branch guards HAND-BUILT rows, not anything the
         # parser emits: parse_commander_page already keys its dict on the
-        # lowered front face and keeps the highest, and parse_edhtop16 counts
-        # into a Counter over front faces, so a card reaches here once from
-        # both. floor_audit takes `rows` from anywhere, which is the case this
-        # covers -- it is not dedup a parser change could make load-bearing.
+        # lowered front face and keeps the highest. floor_audit takes `rows`
+        # from anywhere, which is the case this covers -- it is not dedup a
+        # parser change could make load-bearing.
         if prev is None or r["inclusion"] > prev["inclusion"]:
             ranked[key] = r
-    # Every edhtop16 row shares one denominator -- the entries counted -- so
-    # the zero rows quote the same sample the ranked ones do. Falls back to a
-    # ranked row's only when no sample was passed, which is every EDHREC
-    # caller, where nothing is zeroed and the value is never read.
-    pot = sample if sample is not None else (
-        rows[0]["potential_decks"] if rows else None)
-
     # QUANTITY, not distinct names. `entries` is a Counter: `verify` sums it
     # to reach 100 and deck_skeleton asserts its identity against that total,
     # so a figure this report prints [checked] has to be in the same units or
@@ -989,9 +970,6 @@ def floor_audit(cmdr, entries, rows, floors, scry, threshold=50.0,
             continue
         type_line = card.get("type_line", "")
         r = ranked.get(key)
-        if r is None and exhaustive:
-            r = {"name": name, "num_decks": 0, "potential_decks": pot,
-                 "inclusion": 0.0, "synergy": None, "cardlist": "-"}
         if r is None:
             unranked.append({"name": name, "type_line": type_line, "qty": q,
                              "bound": display_floor_bound(type_line, floors)})
@@ -1030,8 +1008,8 @@ def floor_audit(cmdr, entries, rows, floors, scry, threshold=50.0,
 
     # Ascending throughout: the most cuttable row first, which is the
     # ordering the command exists to produce. A card with no synergy figure
-    # sorts LAST rather than at zero -- unknown is not "no synergy", every
-    # --cedh row is unknown, and floating them to the top of a cut list on a
+    # sorts LAST rather than at zero -- unknown is not "no synergy", and
+    # floating those rows to the top of a cut list on a
     # 0.0 they were never measured at is how the column would start lying.
     if sort == "synergy":
         def key_of(r):
@@ -1054,7 +1032,7 @@ def floor_audit(cmdr, entries, rows, floors, scry, threshold=50.0,
     # to re-derive them from a total.
     return {"below": below, "above": above, "unranked": unranked,
             "lands": lands, "unresolved": unresolved, "counts": counts,
-            "threshold": threshold, "sort": sort, "exhaustive": exhaustive,
+            "threshold": threshold, "sort": sort,
             "considered": len(rows)}
 
 

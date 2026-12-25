@@ -18,10 +18,9 @@ from mtg_utils.cards import front_name
 from mtg_utils.decklist import as_cmdrs, read_decisions
 from mtg_utils.sources.collection import load_collection
 from mtg_utils.sources.edhrec import PAGE_CAP
-from mtg_utils.sources.edhtop16 import MIN_ENTRIES
 from mtg_utils.sources.moxfield import moxfield_deck
 from mtg_utils.formats import spec as format_spec
-from mtg_utils.sources.ranking import (SOURCE_LABEL, fetch_ranking, page_note,
+from mtg_utils.sources.ranking import (fetch_ranking, page_note,
                                        page_too_thin,
                                         population_mismatch)
 from mtg_utils.sources.scryfall import scry_fetch
@@ -186,14 +185,14 @@ def report_contention(cmdr, entries, other_ids, arena=False):
     print("  (Contention is an OUTPUT. It never decides a slot.)")
 
 
-def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None, cedh=False,
+def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None,
                    threshold=50.0, sort="inclusion", combos=True,
                    decklist=None, fmt=None, page=None):
     """Collection-ceiling audit: what is above the bar and not in the list.
 
     NETWORK unless both caches already hold what it needs, following the
-    report_calibrate precedent. Both ranking sources are live endpoints and
-    the suite is offline, so the tests drive the pure functions and frozen
+    report_calibrate precedent. EDHREC is a live endpoint and the
+    suite is offline, so the tests drive the pure functions and frozen
     caches rather than the network.
 
     Takes the Scryfall cache path as well as the ranking cache because the
@@ -206,50 +205,27 @@ def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None, cedh=False,
     # with `floor` -- see mtg_utils/sources/ranking.py. Only the guards that
     # sit AFTER the header line are still here, because that is where they
     # print.
-    rank = fetch_ranking(cmdrs, rec_cache, cedh, page)
+    rank = fetch_ranking(cmdrs, rec_cache, page)
     rows, capped = rank["rows"], rank["capped"]
-    n_entries, slug = rank["n_entries"], rank["label"]
-    print(f"\n=== CEILING vs {SOURCE_LABEL[rank['source']]}: {slug} ===")
+    slug = rank["label"]
+    print(f"\n=== CEILING vs EDHREC: {slug} ===")
     # Immediately under the header, before a single figure is printed. A
     # caveat below the table is a caveat read after the reader has already
     # believed the percentages.
-    for line in [*page_note(rank), *population_mismatch(rank["source"], fmt)]:
+    for line in [*page_note(rank), *population_mismatch(fmt)]:
         print(line)
     if page_too_thin(rank):
         print(page_too_thin(rank))
         return None
-    if rank["source"] == "edhtop16":
-        # The entry count sits beside every percentage, never behind it. At
-        # four entries every card is 25/50/75/100% and the table would read
-        # like a strong signal.
-        print(f"  {n_entries} tournament entries counted")
-        if n_entries < MIN_ENTRIES:
-            print(f"  FEWER THAN {MIN_ENTRIES} ENTRIES -- no percentage is "
-                  f"quoted from this sample.")
-            print("  Run again when the commander has more results, or drop "
-                  "--cedh for EDHREC.")
-            return None
     # Zero ranked cards is a fetch problem, never a finding. Left to fall
     # through, the audit below reports nothing missing and the deck reads as
     # needing no work at all -- the most reassuring possible output from a
     # source that told us nothing.
-    #
-    # BOTH sources. As an `elif` this covered EDHREC only, which is how it
-    # arrived and is not a regression -- but the edhtop16 shape is reachable
-    # and was verified: six entries whose maindecks all come back empty pass
-    # MIN_ENTRIES, rank nothing, and print "0 cards ranked" over an empty
-    # table and a $0.00 buy total. `floor` carries the same guard, for the
-    # same reason.
     if not rows:
-        detail = ("That is a fetch or slug problem"
-                  if rank["source"] == "edhrec" else
-                  f"{n_entries} entries came back carrying no decklists, "
-                  f"which is a fetch problem")
         raise SystemExit(
-            f"{SOURCE_LABEL[rank['source']]} ranked no cards at all for "
-            f"{slug!r}. {detail}, not a deck with nothing to improve -- "
-            f"refusing to report an all-clear from a source that told us "
-            f"nothing.")
+            f"EDHREC ranked no cards at all for {slug!r}. That is a fetch or "
+            f"slug problem, not a deck with nothing to improve -- refusing "
+            f"to report an all-clear from a source that told us nothing.")
 
     # The cards this command is about are the ones NOT in the deck, so their
     # Scryfall records were never fetched. Only the above-bar names are

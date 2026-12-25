@@ -32,8 +32,8 @@ Subcommands
               tapped-land classes and the mulligan floor
   roster      land roster walk: every cycle slot, IN / benched / buy
   skeleton    slot budget and curve: total = commanders + lands + non-land
-  ceiling     EDHREC (or --cedh edhtop16) inclusion: what is above the bar
-              and missing from the list, with ownership and price
+  ceiling     EDHREC inclusion: what is above the bar and missing from the
+              list, with ownership and price
   floor       the inverse of ceiling: what is IN the list and below the bar,
               so a cut has a number beside it. Lands excluded; see `roster`
   variants    opt-in land/accelerant sweep; slow, run when the base is unsettled
@@ -128,9 +128,7 @@ from mtg_utils.sources.moxfield import (moxfield_deck, moxfield_user_decks,
                                         parse_moxfield)
 from mtg_utils.sources.edhrec import (EDHREC_PAGES, PAGE_CAP, display_floors, edhrec_fetch,
                                       edhrec_slug, parse_commander_page)
-from mtg_utils.sources.edhtop16 import (MIN_ENTRIES, edhtop16_commander_name,
-                                        edhtop16_fetch, parse_edhtop16)
-from mtg_utils.sources.ranking import (POPULATION, SOURCE_LABEL, fetch_ranking,
+from mtg_utils.sources.ranking import (MIN_DECKS, fetch_ranking,
                                        page_note, page_too_thin,
                                        population_mismatch)
 from mtg_utils.sources.arena import (PRINTING_FIELDS, arena_fetch,

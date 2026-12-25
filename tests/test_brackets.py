@@ -135,11 +135,11 @@ def test_a_redirect_keeps_the_page(mm, monkeypatch):
 
 
 @pytest.mark.parametrize("argv,why", [
-    (["ceiling", "d.txt", "--page=optimized", "--cedh"], "--page picks"),
+    (["ceiling", "d.txt", "--cedh"], "unrecognized arguments: --cedh"),
     (["verify", "d.txt", "--bracket=3", "--format=standardbrawl"],
      "--bracket is a Commander rule"),
 ])
-def test_flags_that_contradict_are_refused(monkeypatch, argv, why, capsys):
+def test_flags_that_cannot_be_honoured_are_refused(monkeypatch, argv, why, capsys):
     assert _exit_code(monkeypatch, *argv) == 2
     assert why in capsys.readouterr().err
 
