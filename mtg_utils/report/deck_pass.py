@@ -3,13 +3,13 @@ miss, Commander Spellbook every time, Arena printings with `--arena`."""
 import contextlib
 import io
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 from mtg_utils.analysis import (analyse_mana, buy_list, commander_lines,
                                 compare_swap, verify)
 from mtg_utils.castability import PLAYSIM_TURNS
-from mtg_utils.deck_pass import (combo_changes, decision_lines, pass_failures,
-                                 same_deck, too_many_copies)
-from mtg_utils.decklist import (apply_swaps, flat, read_decklist,
+from mtg_utils.deck_pass import combo_changes, pass_failures, same_deck
+from mtg_utils.decklist import (apply_swaps, decision_lines, flat, read_decklist,
                                 repeatable_adds, write_arena_deck, write_deck)
 from mtg_utils.formats import deck_size
 from mtg_utils.report.mana import _swap_row
@@ -63,10 +63,10 @@ def _mana(cmdr, entries, after, scry, swaps, budget):
             f"(about 1 in 20 does by chance)"]
 
 
-def _combo_check(cmdr, entries, after, scry, swaps):
+def _combo_check(asked, swaps):
+    """`asked` holds the running lookups: the new list, then the old one."""
     try:
-        now = spellbook(cmdr, after, scry)
-        was = spellbook(cmdr, entries, scry) if swaps else now
+        now, was = asked[0].result(), asked[-1].result()
     except SystemExit:
         return ["combos not checked: Commander Spellbook did not answer"]
     c = combo_changes(was, now)
@@ -95,13 +95,9 @@ def _write(path, out, cmdr, before, after, size, fmt, arena_cache):
                 write_arena_deck(cmdr, after, tmp, prints,
                                  list(after - before), size=size, fmt=fmt)
             else:
-                write_deck(cmdr, after, tmp, size=size, fmt=fmt)
-                notes = decision_lines(path)
-                if notes:
-                    with open(tmp, "a", encoding="utf-8") as f:
-                        f.write("\n" + "\n".join(notes) + "\n")
-                if (not same_deck(cmdr, after, *read_decklist(tmp))
-                        or decision_lines(tmp) != notes):
+                write_deck(cmdr, after, tmp, size=size, fmt=fmt,
+                           notes=decision_lines(path))
+                if not same_deck(cmdr, after, *read_decklist(tmp)):
                     raise SystemExit("the file does not read back as the deck")
         os.replace(tmp, out)
     except (AssertionError, OSError) as e:
@@ -127,8 +123,7 @@ def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
     except SystemExit as e:
         return [str(e).removeprefix("--swap: ")], []
     v = verify(cmdr, after, scry, fmt)
-    failures = pass_failures(v, too_many_copies(cmdr, after, scry), size, fmt,
-                             bracket)
+    failures = pass_failures(v, size, fmt, bracket)
     # An add that a later swap cut again is in neither deck, so verify never
     # saw it, and the comparison cannot run without it.
     failures += [f"{n}: not found on Scryfall" for n in adds
@@ -140,8 +135,13 @@ def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
     if failures:
         return failures, warnings
     print(f"  {v['total']} cards, legal, colours and copies ok")
-    warnings += _mana(cmdr, entries, after, scry, swaps, budget)
-    warnings += _combo_check(cmdr, entries, after, scry, swaps)
+    # Spellbook takes about a second an answer, as long as the simulation, so
+    # it is asked about both lists while that runs.
+    with ThreadPoolExecutor(2) as ex:
+        asked = [ex.submit(spellbook, cmdr, deck, scry)
+                 for deck in ([after, entries] if swaps else [after])]
+        warnings += _mana(cmdr, entries, after, scry, swaps, budget)
+        warnings += _combo_check(asked, swaps)
     if owned is not None:
         buy = buy_list(cmdr, after, scry, owned)
         cards = [c for b in buy["buckets"].values() for c in b]

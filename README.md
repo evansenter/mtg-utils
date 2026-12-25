@@ -235,7 +235,7 @@ five points; `KNOWN_ISSUES.md` #13 records them instead.
 | Command | What it does |
 |---|---|
 | `fetch` | Build or refresh the Scryfall cache for a decklist |
-| `verify` | Count, legality, colour identity, Game Changers, official bracket, average MV |
+| `verify` | Count, copies, legality, colour identity, Game Changers, official bracket, average MV |
 | `mana` | The full mana pass: sources model + play simulation, with the tapped-land classes and the mulligan floor |
 | `skeleton` | Slot budget and curve: `100 = commanders + lands + non-land`, asserted |
 | `roster` | The roster walk: every cycle slot, IN / benched / buy |
@@ -244,7 +244,7 @@ five points; `KNOWN_ISSUES.md` #13 records them instead.
 | `own` | Ownership vs the ManaBox export, plus a grouped buy list |
 | `contention` | Copies owned vs the number of decks wanting the card |
 | `moxfield` | Fetch a live deck into decklist format |
-| `write` | Write the final 100 and assert it back |
+| `write` | Write the final 100 and assert it back, keeping `# CUT:`, `# TRAP:` and `# DEFER:` notes (not with `--arena`) |
 | `diff` | Card-multiset diff of a local list against the live Moxfield deck |
 | `pass` | One deck or a plan of several: swap, compare, check, write. Exits 2 if a deck breaks a rule |
 | `audit` | verify + mana + roster + combos + own |

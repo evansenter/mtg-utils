@@ -92,13 +92,14 @@ from mtg_utils.castability import (PLAYSIM_MAX_TURNS, PLAYSIM_TURNS, _match,
                                    castable, castable_faces, pip_string,
                                    pips_from_cost, playable_set, playsim,
                                    playsim_report, probability, tapped_at)
-from mtg_utils.decklist import (DECISION, repeatable_adds, apply_swaps, as_cmdrs, by_front_face,
+from mtg_utils.decklist import (DECISION, decision_lines, repeatable_adds,
+                                too_many_copies, apply_swaps, as_cmdrs, by_front_face,
                                 diff_multiset, flat,
                                 parse_swaps, read_decisions, read_decklist,
                                 split_names, write_arena_deck,
                                 write_deck)
 from mtg_utils.deck_pass import (combo_changes, parse_plan,
-                                 pass_failures, too_many_copies)
+                                 pass_failures)
 from mtg_utils.formats import (DEFAULT_FORMAT, FORMATS, deck_size, is_legal,
                                legality, says_illegal)
 from mtg_utils.formats import spec as format_spec

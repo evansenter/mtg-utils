@@ -65,9 +65,10 @@ def _key(name):
 
 
 def write_deck(cmdr, entries, out_path, expect_adds=(), expect_cuts=(),
-               size=None, fmt=None):
+               size=None, fmt=None, notes=()):
     """Write the list, read it back, and assert what came back.
 
+    `notes` are decision lines (see decision_lines), written after the cards.
     `size` is the total the file must hold, commanders included; it defaults
     to the size of `fmt`, which defaults to Commander's 100. The ASSERTION is
     right and stays -- it is the one thing `write` exists to provide, along
@@ -81,12 +82,16 @@ def write_deck(cmdr, entries, out_path, expect_adds=(), expect_cuts=(),
     lines = list(cmdrs) + [""]
     for n in sorted(entries, key=str.lower):
         lines.append(f"{entries[n]} {n}")
+    if notes:
+        lines += ["", *notes]
     with open(out_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     # read back and assert
     got = [l.rstrip("\n") for l in open(out_path, encoding="utf-8")]
     assert got[:len(cmdrs)] == cmdrs, f"commander lines wrong: {got[:len(cmdrs)]}"
     body = [l for l in got[len(cmdrs) + 1:] if l.strip()]
+    assert [l for l in body if l.startswith("#")] == list(notes), "notes lost"
+    body = [l for l in body if not l.startswith("#")]
     total = len(cmdrs) + sum(int(l.split(" ", 1)[0]) for l in body)
     # Compared verbatim, a cut typed as its front face or in another case
     # matched nothing, so the check passed with the card still in the file.
@@ -97,6 +102,9 @@ def write_deck(cmdr, entries, out_path, expect_adds=(), expect_cuts=(),
         assert _key(c) not in held, f"CUT STILL PRESENT: {c}"
     print(f"\n=== WROTE {out_path} ===")
     print(f"  read back: {len(body)} entries, {total} cards, commander line OK")
+    if notes:
+        print(f"  kept {len(notes)} CUT/TRAP/DEFER note"
+              f"{'' if len(notes) == 1 else 's'}")
     assert total == size, (f"deck is {total} cards, {fspec['label']} is "
                           f"{size}")
     return total
@@ -338,6 +346,19 @@ def by_front_face(names):
     return out, label
 
 
+def too_many_copies(cmdr, entries, scry):
+    """[(name, copies, limit)], the commander counted with the deck."""
+    copies, label = by_front_face(
+        Counter(as_cmdrs(cmdr)) + Counter(entries))
+    out = []
+    for key, n in sorted(copies.items()):
+        card = scry.get(label[key].lower()) or scry.get(key)
+        limit = copy_limit(card) if card else 1
+        if limit is not None and n > limit:
+            out.append((label[key], n, limit))
+    return out
+
+
 def diff_multiset(local_cmdrs, local_entries, live_cmdrs, live_main):
     """Card-multiset diff. Pure compute.
 
@@ -383,6 +404,12 @@ def diff_multiset(local_cmdrs, local_entries, live_cmdrs, live_main):
 # parse_primer_links does the extraction for both and the staleness rule is
 # one implementation rather than two that drift.
 DECISION = re.compile(r"^#\s*(CUT|TRAP|DEFER):\s*(.+?)\s+--\s+(.*)$", re.I)
+
+
+def decision_lines(path):
+    """The CUT / TRAP / DEFER notes in a decklist, as written."""
+    with open(path, encoding="utf-8") as f:
+        return [l.strip() for l in f if DECISION.match(l.strip())]
 
 
 def read_decisions(path):

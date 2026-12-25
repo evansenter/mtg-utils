@@ -1,9 +1,10 @@
 """Ported from `selftest`: read_decklist, write_deck, diff_multiset."""
+import os
 from collections import Counter
 
 import pytest
 
-from conftest import deck_args, run_cli
+from conftest import FIXTURES, deck_args, run_cli
 
 
 # --- read_decklist -----------------------------------------------------
@@ -349,3 +350,38 @@ def test_diff_a_list_holding_both_spellings_prints_the_full_one(mm):
     ol, ov, cc = mm.diff_multiset(
         "A", Counter({"Esper Origins": 1, DFC: 1}), ["A"], Counter())
     assert ol == [(DFC, 2)]
+
+
+# --- verify and write, over a real list --------------------------------
+def _multi(tmp_path, old="", new="", tail=""):
+    with open(os.path.join(FIXTURES, "multi.txt"), encoding="utf-8") as f:
+        text = f.read()
+    path = tmp_path / "deck.txt"
+    path.write_text((text.replace(old, new) if old else text) + tail,
+                    encoding="utf-8")
+    return [str(path), f"--cache={os.path.join(FIXTURES, 'multi.scry.json')}"]
+
+
+def test_verify_flags_a_second_copy(mm, tmp_path):
+    """100 cards, all legal, two of them Sol Ring: this read as a sound deck."""
+    argv = _multi(tmp_path, "1 Negate\n", "1 Sol Ring\n")
+    out = run_cli(mm, ["verify", *argv], str(tmp_path))
+    assert "*** TOO MANY COPIES: Sol Ring (2, limit 1) ***" in out
+
+
+def test_verify_says_nothing_about_basics(mm, tmp_path):
+    out = run_cli(mm, ["verify", *_multi(tmp_path)], str(tmp_path))
+    assert "COPIES" not in out
+
+
+def test_write_keeps_the_decision_notes(mm, tmp_path):
+    note = "# CUT: Mana Crypt -- too fast for this table"
+    argv = _multi(tmp_path, tail=f"# just a comment\n{note}\n")
+    new = tmp_path / "new.txt"
+    out = run_cli(mm, ["write", *argv, f"--out={new}"], str(tmp_path))
+    assert "kept 1 CUT/TRAP/DEFER note\n" in out
+    assert new.read_text(encoding="utf-8").endswith(f"\n\n{note}\n")
+    assert mm.read_decklist(str(new)) == mm.read_decklist(argv[0])
+    # Written over itself, the notes are read before the file is replaced.
+    run_cli(mm, ["write", *argv, f"--out={argv[0]}"], str(tmp_path))
+    assert note in (tmp_path / "deck.txt").read_text(encoding="utf-8")
