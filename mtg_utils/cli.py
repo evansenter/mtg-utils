@@ -5,15 +5,15 @@ import sys
 import time
 
 from mtg_utils import __doc__ as _BANNER
-from mtg_utils.analysis import named_lines
+from mtg_utils.analysis import CEILING_BAR, FLOOR_BAR, named_lines
 from mtg_utils.castability import PLAYSIM_MAX_TURNS, PLAYSIM_TURNS
 from mtg_utils.deck_pass import parse_plan
-from mtg_utils.decklist import (decision_lines, flat, parse_swaps, read_decklist,
-                                split_names, write_arena_deck, write_deck)
+from mtg_utils.decklist import (flat, parse_swaps, read_decklist,
+                                split_names)
 from mtg_utils.formats import DEFAULT_FORMAT, FORMATS, deck_size
 from mtg_utils.parallel import default_jobs
 from mtg_utils.report import (report_arena_wildcards, report_calibrate,
-                              report_combos, report_contention,
+                              report_combos,
                               report_ceiling, report_diff, report_floor,
                               report_mana,
                               report_own, report_pass, report_primer,
@@ -21,37 +21,28 @@ from mtg_utils.report import (report_arena_wildcards, report_calibrate,
                               report_skeleton,
                               report_swap, report_variants, report_verify)
 from mtg_utils.sources import collection
-from mtg_utils.sources.arena import arena_printings
 from mtg_utils.sources.edhrec import EDHREC_PAGES
 from mtg_utils.sources.moxfield import moxfield_deck
 from mtg_utils.sources.scryfall import scry_fetch
 
-TESTS_DIR = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests")
+# Gone, and what to use instead. Said by name for one release, then these can go
+# too (KNOWN_ISSUES.md #30).
+REMOVED = {
+    "contention": "nothing replaces it: how many decks want a card no longer "
+                  "decides anything",
+    "fetch": "`verify`, `pass` and most others fill the Scryfall cache "
+             "themselves",
+    "selftest": "run `pytest`",
+    "write": "use `pass deck.txt --swap=... --out new.txt`, with --arena for "
+             "an Arena import",
+}
 
 
-def selftest():
-    """Run the pytest suite. Still a subcommand, so the CLI contract holds.
-
-    The assertions that used to live in this file are now pytest cases with
-    their names kept verbatim, plus the golden suite that diffs this code's
-    output against the frozen reference. Running it is no longer a one-second
-    job -- it is the whole suite, including the Monte Carlo passes over three
-    real decks -- but it is the same question: did anything move.
-
-    pytest is the only dev dependency; the package itself is standard library
-    only, so the import is deliberately late and the failure explicit.
-    """
-    try:
-        import pytest
-    except ImportError:
-        raise SystemExit(
-            "selftest runs the pytest suite: pip install pytest\n"
-            "(mtg_utils itself needs nothing but the standard library)")
-    if not os.path.isdir(TESTS_DIR):
-        raise SystemExit(f"no tests/ directory at {TESTS_DIR} -- selftest needs "
-                         "the repository, not just an installed package")
-    return pytest.main([TESTS_DIR])
+def _command(name):
+    if name in REMOVED:
+        raise argparse.ArgumentTypeError(
+            f"`{name}` was removed: {REMOVED[name]}")
+    return name
 
 
 # ============================================================ CLI
@@ -113,12 +104,13 @@ def _pass_decks(ap, a):
 def main():
     ap = argparse.ArgumentParser(description=_BANNER,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["fetch", "verify", "mana", "variants", "combos",
-                                    "own", "contention", "moxfield", "write", "audit",
-                                    "roster", "diff", "selftest", "calibrate", "ceiling",
-                                    "floor", "skeleton", "primer", "pass"])
+    ap.add_argument("cmd", type=_command,
+                    choices=["verify", "mana", "variants", "combos", "own",
+                             "moxfield", "audit", "roster", "diff",
+                             "calibrate", "ceiling", "floor", "skeleton",
+                             "primer", "pass"])
     ap.add_argument("target", nargs="?", default=None,
-                    help="decklist path, or deck id for `moxfield`; unused by `selftest`")
+                    help="decklist path, or deck id for `moxfield`")
     ap.add_argument("--cache", default="scry.json")
     # sims/trials are the budget for the WHOLE measurement, split across
     # --reps. Defaults are unchanged from before replicates existed, so the
@@ -144,28 +136,19 @@ def main():
     ap.add_argument("--lands", default="-2,0,2",
                     help="land count deltas, e.g. -2,0,2 (leading minus needs --lands=-2,0,2)")
     ap.add_argument("--accel", default="0,2", help="accelerant count deltas")
-    ap.add_argument("--adds", default="",
-                    help="write: card names the output must contain, 'A,B'; "
-                         "if a name contains a comma, separate with ';' "
-                         "instead -- a lone name needs a trailing one, "
-                         "--adds='Ghalta, Primal Hunger;'")
-    ap.add_argument("--cuts", default="",
-                    help="write: card names the output must NOT contain; same "
-                         "separator rule as --adds, and note that a mis-split "
-                         "cut PASSES vacuously, so use ';' when in doubt")
     ap.add_argument("--arena-cache", default="arena.json",
-                    help="write/pass --arena: on-disk cache of Arena printings, "
+                    help="pass --arena: on-disk cache of Arena printings, "
                          "one Scryfall search per card on a miss")
     ap.add_argument("--collection", default=None,
                     help="ManaBox CSV export read for ownership (own, roster, "
-                         "ceiling, contention, audit, pass); defaults to "
-                         "$MTG_COLLECTION")
+                         "ceiling, audit, pass); defaults to $MTG_COLLECTION")
     ap.add_argument("--rec-cache", default="edhrec.json",
                     help="ceiling/floor: on-disk cache for EDHREC pages")
-    ap.add_argument("--bar", type=float, default=50.0,
-                    help="ceiling: inclusion %% above which a missing card is "
-                         "reported; floor: the same line, read the other way "
-                         "-- an in-deck card below it is a cut candidate")
+    ap.add_argument("--bar", type=float, default=None,
+                    help=f"ceiling: inclusion %% above which a missing card is "
+                         f"reported (default {CEILING_BAR:g}); floor: an "
+                         f"in-deck card below it is a cut candidate (default "
+                         f"{FLOOR_BAR:g})")
     ap.add_argument("--no-combos", action="store_true",
                     help="ceiling: skip the Commander Spellbook cross-check "
                          "(on by default)")
@@ -189,7 +172,7 @@ def main():
                          "play/draw framing assumes")
     ap.add_argument("--arena", action="store_true",
                     help="own: report wildcard cost by rarity instead of a "
-                         "paper buy list; write/pass: emit an Arena import block")
+                         "paper buy list; pass: emit an Arena import block")
     ap.add_argument("--turns", type=int, default=PLAYSIM_TURNS,
                     help=f"mana/pass: how far the play simulation runs "
                          f"(default {PLAYSIM_TURNS}, at most "
@@ -198,7 +181,9 @@ def main():
     ap.add_argument("--lines", default="",
                     help="mana: also measure these cards in the play "
                          "simulation, each at its own turn beside its "
-                         "baseline, 'A;B'; same separator rule as --adds")
+                         "baseline, 'A,B'; if a name contains a comma, "
+                         "separate with ';' instead -- a lone name needs a "
+                         "trailing one, --lines='Ghalta, Primal Hunger;'")
     # One spelling, no alias. argparse renders an aliased option differently
     # on 3.13 ("--colours, --colors COLOURS") than on 3.11 and 3.12
     # ("--colours COLOURS, --colors COLOURS"), and `--help` is one snapshot
@@ -209,7 +194,7 @@ def main():
                          "commander's whole identity, e.g. --colours BRG; "
                          "narrows only, never widens")
     ap.add_argument("--size", type=int, default=None,
-                    help="verify/write/pass: expected total cards including "
+                    help="verify/pass: expected total cards including "
                          "commanders; defaults to the --format's size")
     ap.add_argument("--bracket", type=int, choices=[1, 2, 3, 4, 5], default=None,
                     help="verify/pass: the official bracket this deck is meant "
@@ -237,8 +222,6 @@ def main():
         collection.COLLECTION = a.collection
     size = a.size if a.size is not None else deck_size(a.fmt)
 
-    if a.cmd == "selftest":
-        sys.exit(selftest())
     if a.cmd == "calibrate":
         report_calibrate([x for x in a.decks.split(",") if x],
                          a.cache, a.sims, a.trials, user=a.target, fmt=a.fmt)
@@ -317,12 +300,14 @@ def main():
                                     a.cache)["ok"] else 2)
     if a.cmd == "ceiling":
         report_ceiling(cmdr, entries, scry, a.cache, a.rec_cache,
-                       threshold=a.bar, sort=a.sort, combos=not a.no_combos,
-                       decklist=a.target, fmt=a.fmt, page=a.page)
+                       threshold=CEILING_BAR if a.bar is None else a.bar,
+                       sort=a.sort, combos=not a.no_combos, fmt=a.fmt,
+                       page=a.page)
     if a.cmd == "floor":
         # No --cache here, unlike `ceiling`: every card floor ranks is in the
         # decklist, so the fetch above already has its type line.
-        report_floor(cmdr, entries, scry, a.rec_cache, threshold=a.bar,
+        report_floor(cmdr, entries, scry, a.rec_cache,
+                     threshold=FLOOR_BAR if a.bar is None else a.bar,
                      sort=a.sort, fmt=a.fmt, page=a.page)
     if a.cmd in ("roster", "audit"):
         report_roster(cmdr, entries, scry, a.cache, a.fmt, a.colours)
@@ -347,24 +332,3 @@ def main():
             report_arena_wildcards(cmdr, entries, scry)
         else:
             report_own(cmdr, entries, scry)
-    if a.cmd == "contention":
-        report_contention(cmdr, entries, [x for x in a.decks.split(",") if x],
-                          a.arena)
-    if a.cmd == "write":
-        if a.arena:
-            # NETWORK on a cache miss: one search per distinct card. The
-            # misses are reported BEFORE the write is attempted, so a list
-            # with an unavailable card says which card rather than failing on
-            # the first line that has no printing.
-            prints, missing = arena_printings(flat(cmdr, entries), a.fmt,
-                                              a.arena_cache)
-            if missing:
-                print(f"  NO IMPORTABLE ARENA PRINTING ({len(missing)}): "
-                      f"{', '.join(missing)}")
-            write_arena_deck(cmdr, entries, a.out or "final_deck_arena.txt",
-                             prints, split_names(a.adds), split_names(a.cuts),
-                             size=size, fmt=a.fmt)
-        else:
-            write_deck(cmdr, entries, a.out or "final_deck.txt",
-                       split_names(a.adds), split_names(a.cuts),
-                       size=size, fmt=a.fmt, notes=decision_lines(a.target))

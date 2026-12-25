@@ -115,10 +115,12 @@ def test_a_sound_deck_passes_and_writes_nothing_unasked(run, tmp_path):
     code, out = run("multi.txt")
     assert code == 0 and "PASSED" in out and "1 of 1 passed" in out
     assert "Muldrotha, the Gravetide on curve (play sim)" in out
+    # Shown without --bracket, and does not fail the deck.
+    assert "official bracket: 5, by card counts alone (" in out
     assert sorted(os.listdir(tmp_path)) == before
 
 
-def test_a_swap_is_written_with_the_decks_notes(run, tmp_path, mm):
+def test_a_swap_is_written_and_old_notes_are_dropped(run, tmp_path, mm):
     with open(tmp_path / "multi.txt", "a", encoding="utf-8") as f:
         f.write(NOTE + "\n")
     original = (tmp_path / "multi.txt").read_bytes()
@@ -130,7 +132,7 @@ def test_a_swap_is_written_with_the_decks_notes(run, tmp_path, mm):
     assert cmdr == ["Muldrotha, the Gravetide"]
     assert was - now == Counter({"Negate": 1})
     assert now - was == Counter({"Island": 1})
-    assert NOTE in (tmp_path / "new.txt").read_text(encoding="utf-8")
+    assert "#" not in (tmp_path / "new.txt").read_text(encoding="utf-8")
     assert (tmp_path / "multi.txt").read_bytes() == original
     assert not (tmp_path / "new.txt.part").exists()
 

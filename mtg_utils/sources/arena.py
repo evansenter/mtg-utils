@@ -18,7 +18,7 @@ The filters, in the order they matter:
                     oracle-level field repeated identically on every printing
                     record, so this rule can never pick one printing over
                     another. What it does is make an illegal CARD a miss, so
-                    `write --arena` refuses to emit a line for it rather than
+                    `pass --arena` refuses to emit a line for it rather than
                     writing a file Arena accepts and the format does not.
   numeric number    Scryfall really does return collector numbers like `1★`,
                     `M19-314` and `410z`. Every one this repo's probes found

@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 
-from conftest import FIXTURES, deck_args, run_cli
+from conftest import FIXTURES, run_cli
 
 
 # --- read_decklist -----------------------------------------------------
@@ -95,48 +95,6 @@ def test_write_deck_rejects_99_cards(mm, short, quiet, tmp_path):
         quiet(lambda: mm.write_deck("Cmdr", short, str(tmp_path / "b.txt")))
 
 
-def test_write_deck_rejects_missing_add(mm, good, quiet, tmp_path):
-    """write_deck/rejects missing add"""
-    with pytest.raises(AssertionError):
-        quiet(lambda: mm.write_deck("Cmdr", good, str(tmp_path / "c.txt"),
-                                    expect_adds=["Nonexistent Card"]))
-
-
-def test_write_deck_rejects_surviving_cut(mm, good, quiet, tmp_path):
-    """write_deck/rejects surviving cut"""
-    with pytest.raises(AssertionError):
-        quiet(lambda: mm.write_deck("Cmdr", good, str(tmp_path / "d.txt"),
-                                    expect_cuts=["Card 0"]))
-
-
-MDFC = "Agadeem's Awakening // Agadeem, the Undercrypt"
-
-
-@pytest.mark.parametrize("held,cut", [
-    (MDFC, "Agadeem's Awakening"),
-    ("Agadeem's Awakening", MDFC),
-    ("Sol Ring", "sol ring"),
-], ids=["write/cut by front face of a full name",
-        "write/cut by full name of a front face",
-        "write/cut in another case"])
-def test_a_surviving_cut_is_caught_however_it_is_spelled(mm, short, quiet,
-                                                         tmp_path, held, cut):
-    """Compared verbatim, a cut spelled another way matched nothing and the
-    check PASSED with the card still in the file."""
-    short[held] = 1
-    with pytest.raises(AssertionError, match="CUT STILL PRESENT"):
-        quiet(lambda: mm.write_deck("Cmdr", short, str(tmp_path / "f.txt"),
-                                    expect_cuts=[cut]))
-
-
-def test_an_add_is_found_by_its_front_face(mm, short, quiet, tmp_path):
-    """write/add by front face"""
-    short[MDFC] = 1
-    assert quiet(lambda: mm.write_deck(
-        "Cmdr", short, str(tmp_path / "g.txt"),
-        expect_adds=["Agadeem's Awakening"])) == 100
-
-
 def test_write_deck_idempotent(mm, good, quiet, tmp_path):
     """write_deck/idempotent
 
@@ -146,63 +104,6 @@ def test_write_deck_idempotent(mm, good, quiet, tmp_path):
     path = str(tmp_path / "e.txt")
     quiet(lambda: mm.write_deck("Cmdr", good, path))
     assert quiet(lambda: mm.write_deck("Cmdr", good, path)) == 100
-
-
-# --- and the same contract reached through the CLI flag ---------------
-@pytest.mark.parametrize("spec", [
-    "Urborg, Tomb of Yawgmoth;Sol Ring",
-    "Urborg, Tomb of Yawgmoth;",
-], ids=["write/--adds with a comma'd name beside another",
-        "write/--adds with a comma'd name alone"])
-def test_write_adds_accepts_a_card_name_containing_a_comma(mm, tmp_path, spec):
-    """End to end, because the two halves were both fine on their own: --adds
-    split on ',' in cli.py, write_deck asserted on whatever names it was
-    handed, and neither could see that a name had been halved on the way
-    through. 'Urborg, Tomb of Yawgmoth' is in the multicolour fixture, so this
-    used to die on `MISSING ADD: Urborg` -- a card the user never typed.
-
-    Both forms are pinned because the second is the one that looks wrong. A
-    lone name needs a trailing ';' to switch the separator over, since ';'
-    only wins when it is PRESENT; the empty segment it leaves is dropped. That
-    is the documented idiom and it is easy to "tidy away", so it is a case.
-
-    Asserted on the exit code and the written file rather than on the flag
-    parsing, which test_split_names covers: the failure being guarded is the
-    CLI wiring, and the wiring is only visible from outside.
-    """
-    out = str(tmp_path / "written.txt")
-    got = run_cli(mm, deck_args("multi", "write",
-                                [f"--out={out}", f"--adds={spec}"]),
-                  str(tmp_path))
-    assert "[exit" not in got, got
-    assert "read back: " in got, got
-    with open(out, encoding="utf-8") as f:
-        assert any(l.strip() == "1 Urborg, Tomb of Yawgmoth"
-                   for l in f), "the add is not in the written deck"
-
-
-def test_write_cuts_still_checks_a_comma_d_name(mm, tmp_path):
-    """write/--cuts on a comma'd name still checks
-
-    The mirror of the case above, and the one that matters more. A cut asserts
-    ABSENCE, so a mis-split cut passes VACUOUSLY: neither 'Urborg' nor 'Tomb of
-    Yawgmoth' is in the deck, write_deck's `assert not any(...)` holds, and the
-    check reports success having verified nothing.
-
-    So this asserts the FAILURE. 'Urborg, Tomb of Yawgmoth' IS in the
-    multicolour fixture and `write` does not remove anything, so a cut naming
-    it must be caught -- and that is precisely the assertion that goes vacuous
-    under the old comma-only split. A passing run here would mean the check had
-    stopped checking.
-
-    Without this, split_names(a.cuts) could be reverted on its own and every
-    other case in this file would still pass: the wiring is per-flag, and the
-    --adds case only exercises the --adds half of it.
-    """
-    out = str(tmp_path / "cut.txt")
-    with pytest.raises(AssertionError, match="CUT STILL PRESENT"):
-        run_cli(mm, deck_args("multi", "write", [
-            f"--out={out}", "--cuts=Urborg, Tomb of Yawgmoth;"]), str(tmp_path))
 
 
 # --- write_deck with two commanders -----------------------------------
@@ -352,7 +253,7 @@ def test_diff_a_list_holding_both_spellings_prints_the_full_one(mm):
     assert ol == [(DFC, 2)]
 
 
-# --- verify and write, over a real list --------------------------------
+# --- verify, over a real list --------------------------------
 def _multi(tmp_path, old="", new="", tail=""):
     with open(os.path.join(FIXTURES, "multi.txt"), encoding="utf-8") as f:
         text = f.read()
@@ -374,14 +275,15 @@ def test_verify_says_nothing_about_basics(mm, tmp_path):
     assert "COPIES" not in out
 
 
-def test_write_keeps_the_decision_notes(mm, tmp_path):
-    note = "# CUT: Mana Crypt -- too fast for this table"
-    argv = _multi(tmp_path, tail=f"# just a comment\n{note}\n")
-    new = tmp_path / "new.txt"
-    out = run_cli(mm, ["write", *argv, f"--out={new}"], str(tmp_path))
-    assert "kept 1 CUT/TRAP/DEFER note\n" in out
-    assert new.read_text(encoding="utf-8").endswith(f"\n\n{note}\n")
-    assert mm.read_decklist(str(new)) == mm.read_decklist(argv[0])
-    # Written over itself, the notes are read before the file is replaced.
-    run_cli(mm, ["write", *argv, f"--out={argv[0]}"], str(tmp_path))
-    assert note in (tmp_path / "deck.txt").read_text(encoding="utf-8")
+def test_old_decision_notes_are_ignored(mm, tmp_path):
+    """Lists written before the notes were cut still carry them, first line,
+    middle and last."""
+    plain = mm.read_decklist(os.path.join(FIXTURES, "multi.txt"))
+    note = "# CUT: Mana Crypt -- too fast, see [[Sol Ring]]\n"
+    path = _multi(tmp_path, "1 Negate\n", "# TRAP: Opt -- x\n1 Negate\n",
+                  tail="\n# DEFER: Sol Ring -- later\n")[0]
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(note + text)
+    assert mm.read_decklist(path) == plain

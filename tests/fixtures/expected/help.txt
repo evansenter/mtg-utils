@@ -1,16 +1,15 @@
 usage: mana_model.py [-h] [--cache CACHE] [--sims SIMS] [--trials TRIALS]
                      [--reps REPS] [--seed SEED] [--jobs JOBS] [--out OUT]
                      [--decks DECKS] [--lands LANDS] [--accel ACCEL]
-                     [--adds ADDS] [--cuts CUTS] [--arena-cache ARENA_CACHE]
-                     [--collection COLLECTION] [--rec-cache REC_CACHE]
-                     [--bar BAR] [--no-combos] [--sort {inclusion,synergy}]
-                     [--primer PRIMER] [--swap SWAP]
-                     [--format {brawl,commander,standardbrawl}] [--arena]
-                     [--turns TURNS] [--lines LINES] [--colours COLOURS]
-                     [--size SIZE] [--bracket {1,2,3,4,5}]
+                     [--arena-cache ARENA_CACHE] [--collection COLLECTION]
+                     [--rec-cache REC_CACHE] [--bar BAR] [--no-combos]
+                     [--sort {inclusion,synergy}] [--primer PRIMER]
+                     [--swap SWAP] [--format {brawl,commander,standardbrawl}]
+                     [--arena] [--turns TURNS] [--lines LINES]
+                     [--colours COLOURS] [--size SIZE] [--bracket {1,2,3,4,5}]
                      [--page {exhibition,core,upgraded,optimized,cedh}]
                      [--plan PLAN] [--out-dir OUT_DIR]
-                     {fetch,verify,mana,variants,combos,own,contention,moxfield,write,audit,roster,diff,selftest,calibrate,ceiling,floor,skeleton,primer,pass}
+                     {verify,mana,variants,combos,own,moxfield,audit,roster,diff,calibrate,ceiling,floor,skeleton,primer,pass}
                      [target]
 
 mana_model.py — manabase and deck checks for Commander (and Brawl) decks.
@@ -31,15 +30,14 @@ measured deck, {2}{R}{G}{W} on turn five was 36.4% lands-only and 53.5% once
 the accelerants were counted -- so a lands-only figure is a statement about
 land count, not about castability.
 
-Offline once `fetch` has built the Scryfall cache: verify, mana, variants,
-skeleton, own, write. roster and primer go to Scryfall on a cache miss, and
-write --arena to Scryfall per card. ceiling, floor, combos, contention,
+`verify` and most others fill the Scryfall cache for the deck they read. Once that
+holds the deck, verify, mana, variants, skeleton and own are offline, and roster
+and primer go to Scryfall only for a card it lacks. ceiling, floor, combos,
 moxfield, diff, calibrate, and audit and pass (which run combos) reach the
 network every time. Ownership reads a ManaBox CSV export: --collection.
 
 Subcommands
 -----------
-  fetch       build/refresh the Scryfall cache for a decklist
   verify      count, legality, colour identity, Game Changers and the lowest
               official bracket they allow, average MV
   mana        sources model + play simulation, worst lines first, with the
@@ -54,17 +52,14 @@ Subcommands
   combos      Commander Spellbook full-deck audit
   own         ownership vs ManaBox + grouped buy list; --arena counts
               wildcards by rarity instead, since Arena has no ownership file
-  contention  copies owned vs Moxfield decks wanting the card (paper only)
   moxfield    fetch a live deck into decklist format
-  write       write the final list and assert it back; --arena emits an
-              Arena import block with each printing resolved
   diff        card-multiset diff of a local list against the LIVE Moxfield deck
   primer      check every [[Card]] link in a primer against the decklist
   pass        the whole check on one deck or a plan of several: applies the
-              swaps, compares before and after, writes the new list, and
+              swaps, compares before and after, shows the official
+              bracket, writes the new list (--arena: an Arena import), and
               exits 2 when a deck breaks a rule
   audit       verify + mana + roster + combos + own  (full pass, no variants)
-  selftest    run the offline test suite (needs pytest and the repository)
   calibrate   re-measure every live deck into one table (never store the rows)
 
 Decklist format: the commander block (one line, or two for a partner or
@@ -78,9 +73,8 @@ Moxfield and Commander Spellbook in full "A // B", and Arena imports want the
 front face -- so every comparison reduces both sides. See cards.front_name.
 
 positional arguments:
-  {fetch,verify,mana,variants,combos,own,contention,moxfield,write,audit,roster,diff,selftest,calibrate,ceiling,floor,skeleton,primer,pass}
-  target                decklist path, or deck id for `moxfield`; unused by
-                        `selftest`
+  {verify,mana,variants,combos,own,moxfield,audit,roster,diff,calibrate,ceiling,floor,skeleton,primer,pass}
+  target                decklist path, or deck id for `moxfield`
 
 options:
   -h, --help            show this help message and exit
@@ -97,25 +91,17 @@ options:
   --lands LANDS         land count deltas, e.g. -2,0,2 (leading minus needs
                         --lands=-2,0,2)
   --accel ACCEL         accelerant count deltas
-  --adds ADDS           write: card names the output must contain, 'A,B'; if a
-                        name contains a comma, separate with ';' instead -- a
-                        lone name needs a trailing one, --adds='Ghalta, Primal
-                        Hunger;'
-  --cuts CUTS           write: card names the output must NOT contain; same
-                        separator rule as --adds, and note that a mis-split
-                        cut PASSES vacuously, so use ';' when in doubt
   --arena-cache ARENA_CACHE
-                        write/pass --arena: on-disk cache of Arena printings,
-                        one Scryfall search per card on a miss
+                        pass --arena: on-disk cache of Arena printings, one
+                        Scryfall search per card on a miss
   --collection COLLECTION
                         ManaBox CSV export read for ownership (own, roster,
-                        ceiling, contention, audit, pass); defaults to
-                        $MTG_COLLECTION
+                        ceiling, audit, pass); defaults to $MTG_COLLECTION
   --rec-cache REC_CACHE
                         ceiling/floor: on-disk cache for EDHREC pages
   --bar BAR             ceiling: inclusion % above which a missing card is
-                        reported; floor: the same line, read the other way --
-                        an in-deck card below it is a cut candidate
+                        reported (default 20); floor: an in-deck card below it
+                        is a cut candidate (default 50)
   --no-combos           ceiling: skip the Commander Spellbook cross-check (on
                         by default)
   --sort {inclusion,synergy}
@@ -129,16 +115,18 @@ options:
                         key checked, and the table size the play/draw framing
                         assumes
   --arena               own: report wildcard cost by rarity instead of a paper
-                        buy list; write/pass: emit an Arena import block
+                        buy list; pass: emit an Arena import block
   --turns TURNS         mana/pass: how far the play simulation runs (default
                         7, at most 12); a line landing later is not measured
   --lines LINES         mana: also measure these cards in the play simulation,
-                        each at its own turn beside its baseline, 'A;B'; same
-                        separator rule as --adds
+                        each at its own turn beside its baseline, 'A,B'; if a
+                        name contains a comma, separate with ';' instead -- a
+                        lone name needs a trailing one, --lines='Ghalta,
+                        Primal Hunger;'
   --colours COLOURS     roster: walk these colours instead of the commander's
                         whole identity, e.g. --colours BRG; narrows only,
                         never widens
-  --size SIZE           verify/write/pass: expected total cards including
+  --size SIZE           verify/pass: expected total cards including
                         commanders; defaults to the --format's size
   --bracket {1,2,3,4,5}
                         verify/pass: the official bracket this deck is meant

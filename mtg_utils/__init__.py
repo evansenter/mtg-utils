@@ -17,15 +17,14 @@ measured deck, {2}{R}{G}{W} on turn five was 36.4% lands-only and 53.5% once
 the accelerants were counted -- so a lands-only figure is a statement about
 land count, not about castability.
 
-Offline once `fetch` has built the Scryfall cache: verify, mana, variants,
-skeleton, own, write. roster and primer go to Scryfall on a cache miss, and
-write --arena to Scryfall per card. ceiling, floor, combos, contention,
+`verify` and most others fill the Scryfall cache for the deck they read. Once that
+holds the deck, verify, mana, variants, skeleton and own are offline, and roster
+and primer go to Scryfall only for a card it lacks. ceiling, floor, combos,
 moxfield, diff, calibrate, and audit and pass (which run combos) reach the
 network every time. Ownership reads a ManaBox CSV export: --collection.
 
 Subcommands
 -----------
-  fetch       build/refresh the Scryfall cache for a decklist
   verify      count, legality, colour identity, Game Changers and the lowest
               official bracket they allow, average MV
   mana        sources model + play simulation, worst lines first, with the
@@ -40,17 +39,14 @@ Subcommands
   combos      Commander Spellbook full-deck audit
   own         ownership vs ManaBox + grouped buy list; --arena counts
               wildcards by rarity instead, since Arena has no ownership file
-  contention  copies owned vs Moxfield decks wanting the card (paper only)
   moxfield    fetch a live deck into decklist format
-  write       write the final list and assert it back; --arena emits an
-              Arena import block with each printing resolved
   diff        card-multiset diff of a local list against the LIVE Moxfield deck
   primer      check every [[Card]] link in a primer against the decklist
   pass        the whole check on one deck or a plan of several: applies the
-              swaps, compares before and after, writes the new list, and
+              swaps, compares before and after, shows the official
+              bracket, writes the new list (--arena: an Arena import), and
               exits 2 when a deck breaks a rule
   audit       verify + mana + roster + combos + own  (full pass, no variants)
-  selftest    run the offline test suite (needs pytest and the repository)
   calibrate   re-measure every live deck into one table (never store the rows)
 
 Decklist format: the commander block (one line, or two for a partner or
@@ -92,10 +88,10 @@ from mtg_utils.castability import (PLAYSIM_MAX_TURNS, PLAYSIM_TURNS, _match,
                                    castable, castable_faces, pip_string,
                                    pips_from_cost, playable_set, playsim,
                                    playsim_report, probability, tapped_at)
-from mtg_utils.decklist import (DECISION, decision_lines, repeatable_adds,
+from mtg_utils.decklist import (repeatable_adds,
                                 too_many_copies, apply_swaps, as_cmdrs, by_front_face,
                                 diff_multiset, flat,
-                                parse_swaps, read_decisions, read_decklist,
+                                parse_swaps, read_decklist,
                                 split_names, write_arena_deck,
                                 write_deck)
 from mtg_utils.deck_pass import (combo_changes, parse_plan,
@@ -109,12 +105,12 @@ from mtg_utils.roster import (ANY_COLOUR, FETCHLANDS, OFF_ROSTER_RANK,
                               identity_pairs, pair_from_type_line, pair_key,
                               roster_colours, roster_names, roster_slot,
                               roster_status, roster_walk)
-from mtg_utils.analysis import (ARENA_RARITIES, CURVE_TOP, FLOOR_HEADER_STEMS,
+from mtg_utils.analysis import (ARENA_RARITIES, CEILING_BAR, CURVE_TOP, FLOOR_BAR, FLOOR_HEADER_STEMS,
                                 SKELETON_TYPES,
                                 BUY_BUCKETS, analyse_mana, buy_list,
-                                ceiling_audit, collapse_temps,
-                                combo_completions, commander_lines, is_temp,
-                                compare_swap, deck_base_name, deck_skeleton, decisions_audit,
+                                ceiling_audit,
+                                combo_completions, commander_lines,
+                                compare_swap, deck_skeleton,
                                 display_floor_bound, floor_audit,
                                 land_roster_note, mean_spread, named_lines,
                                 opening_hand_floor, primer_audit,
@@ -138,7 +134,7 @@ from mtg_utils.sources.scryfall import scry_fetch
 from mtg_utils.sources.spellbook import (spellbook, spellbook_name,
                                          variant_says_illegal)
 from mtg_utils.report import (report_arena_wildcards, report_calibrate,
-                              report_combos, report_contention,
+                              report_combos,
                               report_ceiling, report_diff, report_floor,
                               report_mana, report_own, report_pass, report_primer,
                               report_roster, report_skeleton, report_swap,
