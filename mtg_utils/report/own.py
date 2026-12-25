@@ -185,7 +185,7 @@ def report_contention(cmdr, entries, other_ids, arena=False):
     print("  (Contention is an OUTPUT. It never decides a slot.)")
 
 
-def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None,
+def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None, *,
                    threshold=50.0, sort="inclusion", combos=True,
                    decklist=None, fmt=None, page=None):
     """Collection-ceiling audit: what is above the bar and not in the list.
@@ -205,7 +205,7 @@ def report_ceiling(cmdr, entries, scry, cache=None, rec_cache=None,
     # with `floor` -- see mtg_utils/sources/ranking.py. Only the guards that
     # sit AFTER the header line are still here, because that is where they
     # print.
-    rank = fetch_ranking(cmdrs, rec_cache, page)
+    rank = fetch_ranking(cmdrs, rec_cache, page=page)
     rows, capped = rank["rows"], rank["capped"]
     slug = rank["label"]
     print(f"\n=== CEILING vs EDHREC: {slug} ===")

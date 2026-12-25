@@ -1551,4 +1551,8 @@ measured 0%. That rule was right only for a source that counts whole decklists.
 EDHREC stops partway down each list, so an unranked card there is a bound. If a
 whole-decklist source ever returns, it needs the old rule back.
 
+`report_ceiling`, `report_floor` and `fetch_ranking` take the options after
+`rec_cache` by keyword only, so an old positional call is a TypeError rather
+than a table read at a 0% bar.
+
 No EDHREC figure moved.

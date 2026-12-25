@@ -145,8 +145,8 @@ def test_ceiling_prints_the_warning_above_the_table(mm, monkeypatch, capsys):
     import mtg_utils.report as report
     scry = {"sol ring": SOL_RING, "abrade": ABRADE}
     _patch(mm, monkeypatch, _bundle(), scry)
-    report.report_ceiling(["Cmdr"], {}, scry, None, None, 50.0,
-                          "inclusion", False, None, "standardbrawl")
+    report.report_ceiling(["Cmdr"], {}, scry, None, None,
+                          combos=False, fmt="standardbrawl")
     out = capsys.readouterr().out.splitlines()
     assert out[1].startswith("=== CEILING vs EDHREC")
     assert out[2].startswith("  POPULATION IS COMMANDER, NOT STANDARD BRAWL")
@@ -160,8 +160,8 @@ def test_ceiling_says_nothing_extra_for_commander(mm, monkeypatch, capsys):
     import mtg_utils.report as report
     scry = {"sol ring": SOL_RING, "abrade": ABRADE}
     _patch(mm, monkeypatch, _bundle(), scry)
-    report.report_ceiling(["Cmdr"], {}, scry, None, None, 50.0,
-                          "inclusion", False, None)
+    report.report_ceiling(["Cmdr"], {}, scry, None, None,
+                          combos=False)
     out = capsys.readouterr().out
     assert "POPULATION IS COMMANDER" not in out
     assert "are not listed." not in out
@@ -180,8 +180,23 @@ def test_floor_warns_but_drops_nothing(mm, monkeypatch, capsys):
     from collections import Counter
     scry = {"sol ring": SOL_RING}
     _patch(mm, monkeypatch, _bundle(rows=_rows("Sol Ring")), scry)
-    report.report_floor(["Cmdr"], Counter({"Sol Ring": 1}), scry, None, 50.0,
-                        "inclusion", "standardbrawl")
+    report.report_floor(["Cmdr"], Counter({"Sol Ring": 1}), scry, None,
+                        fmt="standardbrawl")
     out = capsys.readouterr().out
     assert "POPULATION IS COMMANDER, NOT STANDARD BRAWL" in out
     assert "Sol Ring" in out
+
+
+@pytest.mark.parametrize("name,args", [
+    ("report_ceiling", (["Cmdr"], {}, {}, None, None, False, 75.0)),
+    ("report_floor", (["Cmdr"], {}, {}, None, False, 50.0)),
+    ("fetch_ranking", (["Cmdr"], None, False)),
+])
+def test_a_call_from_before_cedh_was_removed_is_refused(mm, monkeypatch, name,
+                                                        args):
+    """The removed argument sat in the middle, so an old positional call would
+    read its False as a 0% bar and print a wrong table without a word."""
+    fn = getattr(mm, name)      # before _patch, which fakes fetch_ranking
+    _patch(mm, monkeypatch, _bundle())
+    with pytest.raises(TypeError, match="positional"):
+        fn(*args)

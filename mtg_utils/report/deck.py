@@ -436,7 +436,7 @@ def _floor_unranked_rows(rows, width):
               f"({n} ranked row{'' if n == 1 else 's'}{cap})")
 
 
-def report_floor(cmdr, entries, scry, rec_cache=None, threshold=50.0,
+def report_floor(cmdr, entries, scry, rec_cache=None, *, threshold=50.0,
                  sort="inclusion", fmt=None, page=None):
     """The inverse of `ceiling`: what is IN the list and the population is not.
 
@@ -457,7 +457,7 @@ def report_floor(cmdr, entries, scry, rec_cache=None, threshold=50.0,
     card and see where it sits; a table that silently omits it teaches them
     that absence means "fine to cut".
     """
-    rank = fetch_ranking(as_cmdrs(cmdr), rec_cache, page)
+    rank = fetch_ranking(as_cmdrs(cmdr), rec_cache, page=page)
     print(f"\n=== FLOOR vs EDHREC: {rank['label']} ===")
     # The caveat, and NOT a legality filter. Every card `floor` ranks is
     # already in the list, so there is nothing here to drop -- `verify` is

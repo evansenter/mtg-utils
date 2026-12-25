@@ -316,14 +316,14 @@ def main():
         sys.exit(0 if report_primer(cmdr, entries, scry, a.primer,
                                     a.cache)["ok"] else 2)
     if a.cmd == "ceiling":
-        report_ceiling(cmdr, entries, scry, a.cache, a.rec_cache, a.bar,
-                       a.sort, not a.no_combos, a.target, a.fmt,
-                       page=a.page)
+        report_ceiling(cmdr, entries, scry, a.cache, a.rec_cache,
+                       threshold=a.bar, sort=a.sort, combos=not a.no_combos,
+                       decklist=a.target, fmt=a.fmt, page=a.page)
     if a.cmd == "floor":
         # No --cache here, unlike `ceiling`: every card floor ranks is in the
         # decklist, so the fetch above already has its type line.
-        report_floor(cmdr, entries, scry, a.rec_cache, a.bar, a.sort, a.fmt,
-                     page=a.page)
+        report_floor(cmdr, entries, scry, a.rec_cache, threshold=a.bar,
+                     sort=a.sort, fmt=a.fmt, page=a.page)
     if a.cmd in ("roster", "audit"):
         report_roster(cmdr, entries, scry, a.cache, a.fmt, a.colours)
     if a.cmd == "variants":

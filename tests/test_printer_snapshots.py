@@ -113,7 +113,7 @@ def test_ceiling_edhrec(mm, request, monkeypatch, tmp_path, offline):
         scry = json.load(f)
     cmdr, entries = mm.read_decklist(os.path.join(FIXTURES, "partner.txt"))
     got = _capture(mm.report_ceiling, cmdr, entries, scry, scry_copy,
-                   os.path.join(FIXTURES, "ceiling.rec.json"), 75.0)
+                   os.path.join(FIXTURES, "ceiling.rec.json"), threshold=75.0)
     _check(request, "ceiling", got)
 
 
@@ -127,7 +127,8 @@ def test_floor_edhrec(mm, request, offline):
     point of this report would not appear in the bytes at all.
     """
     cmdr, entries, scry = _deck(mm, "partner")
-    got = _capture(mm.report_floor, cmdr, entries, scry, FLOOR_REC, 50.0)
+    got = _capture(mm.report_floor, cmdr, entries, scry, FLOOR_REC,
+                   threshold=50.0)
     _check(request, "floor", got)
 
 
@@ -135,8 +136,8 @@ def test_floor_sorted_by_synergy(mm, request, offline):
     """--sort synergy reorders and selects nothing: the bar stays on
     inclusion, so the same rows appear in a different order."""
     cmdr, entries, scry = _deck(mm, "partner")
-    got = _capture(mm.report_floor, cmdr, entries, scry, FLOOR_REC, 50.0,
-                   "synergy")
+    got = _capture(mm.report_floor, cmdr, entries, scry, FLOOR_REC,
+                   threshold=50.0, sort="synergy")
     _check(request, "floor_synergy", got)
 
 

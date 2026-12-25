@@ -73,7 +73,7 @@ def page_too_thin(rank):
             f"this page. Drop --page for all decks.")
 
 
-def fetch_ranking(cmdrs, rec_cache=None, page=None):
+def fetch_ranking(cmdrs, rec_cache=None, *, page=None):
     """Commander(s) -> the population's ranking, as one bundle.
 
     NETWORK unless `rec_cache` already holds the page. Raises SystemExit when
