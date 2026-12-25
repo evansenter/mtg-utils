@@ -648,8 +648,12 @@ before and after, at the same seed, on the same lines, with the delta and the
 noise on that delta beside each other. The count sweep is not run — it answers
 a different question, and the output says so.
 
-Each cut must be in the deck and each add must not be, or the command
-**raises**. That is deliberate: a silent no-op prints "nothing moved", which
+Colour lines are compared when they are among the worst five on either side, so
+a line the swap fixes still shows both figures.
+
+Each cut must be in the deck and each add must not be (basics excepted), or the
+command **raises**. The front face alone is enough: `Barkchannel Pathway`
+matches `Barkchannel Pathway // Tidechannel Pathway`. That is deliberate: a silent no-op prints "nothing moved", which
 is exactly what a correct run prints when a swap genuinely changes nothing —
 so the failure would be indistinguishable from the finding. And "this swap
 changes nothing, because the deck has no unmet pip" is a real, useful answer.

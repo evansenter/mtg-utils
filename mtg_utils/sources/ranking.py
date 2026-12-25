@@ -68,8 +68,8 @@ def population_mismatch(source, fmt=None):
         return ()
     return (f"  POPULATION IS COMMANDER, NOT {spec['label'].upper()}: "
             f"{POPULATION[source].format(label=spec['label'])}.",
-            f"  Read these rows as an archetype signal, not as a "
-            f"recommendation for this format.")
+            "  Read these rows as an archetype signal, not as a "
+            "recommendation for this format.")
 
 
 def fetch_ranking(cmdrs, rec_cache=None, cedh=False):

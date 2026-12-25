@@ -13,7 +13,6 @@ import json
 import os
 from collections import Counter
 
-import pytest
 
 from conftest import FIXTURES, card, run_cli
 

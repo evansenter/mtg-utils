@@ -2,7 +2,7 @@
 import re
 from collections import Counter
 
-from mtg_utils.cards import front_name
+from mtg_utils.cards import BASIC_TYPE_COLOUR, front_name
 from mtg_utils.formats import spec as format_spec
 
 # ============================================================ decklist IO
@@ -59,6 +59,11 @@ def flat(cmdr, entries):
     return out
 
 
+def _key(name):
+    """How two spellings of one card are compared: front face, lowered."""
+    return front_name(name).lower()
+
+
 def write_deck(cmdr, entries, out_path, expect_adds=(), expect_cuts=(),
                size=None, fmt=None):
     """Write the list, read it back, and assert what came back.
@@ -83,10 +88,13 @@ def write_deck(cmdr, entries, out_path, expect_adds=(), expect_cuts=(),
     assert got[:len(cmdrs)] == cmdrs, f"commander lines wrong: {got[:len(cmdrs)]}"
     body = [l for l in got[len(cmdrs) + 1:] if l.strip()]
     total = len(cmdrs) + sum(int(l.split(" ", 1)[0]) for l in body)
+    # Compared verbatim, a cut typed as its front face or in another case
+    # matched nothing, so the check passed with the card still in the file.
+    held = {_key(l.split(" ", 1)[1]) for l in body}
     for a in expect_adds:
-        assert any(l.split(" ", 1)[1] == a for l in body), f"MISSING ADD: {a}"
+        assert _key(a) in held, f"MISSING ADD: {a}"
     for c in expect_cuts:
-        assert not any(l.split(" ", 1)[1] == c for l in body), f"CUT STILL PRESENT: {c}"
+        assert _key(c) not in held, f"CUT STILL PRESENT: {c}"
     print(f"\n=== WROTE {out_path} ===")
     print(f"  read back: {len(body)} entries, {total} cards, commander line OK")
     assert total == size, (f"deck is {total} cards, {fspec['label']} is "
@@ -156,11 +164,11 @@ def write_arena_deck(cmdr, entries, out_path, printings, expect_adds=(),
     # every line here carries a printing the caller never typed. Splitting on
     # the space alone -- what write_deck can do -- would compare 'Abrade (SOA)
     # 37' against 'Abrade' and pass no --adds check ever.
-    names = [l.split(" ", 1)[1].rsplit(" (", 1)[0] for l in body]
+    held = {_key(l.split(" ", 1)[1].rsplit(" (", 1)[0]) for l in body}
     for a in expect_adds:
-        assert front_name(a) in names, f"MISSING ADD: {a}"
+        assert _key(a) in held, f"MISSING ADD: {a}"
     for c in expect_cuts:
-        assert front_name(c) not in names, f"CUT STILL PRESENT: {c}"
+        assert _key(c) not in held, f"CUT STILL PRESENT: {c}"
     print(f"\n=== WROTE {out_path} (Arena import format) ===")
     print(f"  read back: {len(body)} entries, {total} cards, "
           f"Commander/Deck headers OK")
@@ -234,24 +242,32 @@ def parse_swaps(spec):
     return swaps
 
 
+# The cards the singleton rule does not cover, by name: a swap is checked
+# before anything is looked up, so there is no type line to read.
+BASIC_NAMES = frozenset(
+    prefix + n for n in [*BASIC_TYPE_COLOUR, "wastes"]
+    for prefix in ("", "snow-covered "))
+
+
 def apply_swaps(cmdr, entries, swaps):
     """Apply cut->add pairs to `entries`, returning a NEW Counter.
 
     The same contract write_deck asserts after the fact, enforced up front:
-    every cut is present beforehand, every add is absent beforehand, and the
-    total is unchanged. A swap naming a card the deck does not have RAISES --
-    silently no-opping would report "this change moves nothing", which is
+    every cut is present beforehand, every add is absent beforehand unless it
+    is a basic, and the total is unchanged. A swap naming a card the deck does
+    not have RAISES -- silently no-opping would report "this change moves nothing", which is
     indistinguishable from the genuine finding that a swap moves nothing
     because the deck has no unmet pip. That is the one answer this command
     exists to give, so it must not also be its failure mode.
 
-    Matching is case-insensitive; the deck's own spelling is preserved.
+    Matching is by front face and case-insensitive; the deck's own spelling
+    is preserved.
     """
     out = Counter(entries)
-    by_lower = {n.lower(): n for n in out}
-    cmdr_lower = {c.lower(): c for c in as_cmdrs(cmdr)}
+    by_lower = {_key(n): n for n in out}
+    cmdr_lower = {_key(c): c for c in as_cmdrs(cmdr)}
     for cut, add in swaps:
-        cl, al = cut.lower(), add.lower()
+        cl, al = _key(cut), _key(add)
         if cl == al:
             raise SystemExit(f"--swap: {cut!r} swapped for itself")
         if cl in cmdr_lower or al in cmdr_lower:
@@ -262,7 +278,7 @@ def apply_swaps(cmdr, entries, swaps):
         if cl not in by_lower:
             raise SystemExit(
                 f"--swap: cannot cut {cut!r} -- it is not in the deck.")
-        if al in by_lower:
+        if al in by_lower and al not in BASIC_NAMES:
             raise SystemExit(
                 f"--swap: cannot add {add!r} -- the deck already has it, and "
                 f"Commander is singleton.")
@@ -271,8 +287,7 @@ def apply_swaps(cmdr, entries, swaps):
         if out[real_cut] == 0:
             del out[real_cut]
             del by_lower[cl]
-        out[add] += 1
-        by_lower[al] = add
+        out[by_lower.setdefault(al, add)] += 1
     before, after = sum(entries.values()), sum(out.values())
     assert before == after, f"swap changed the deck size: {before} -> {after}"
     return out

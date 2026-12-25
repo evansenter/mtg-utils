@@ -134,3 +134,15 @@ def test_mono_keeps_fetches(mm):
 def test_mono_keeps_legendary_row(mm):
     """roster/mono keeps legendary row"""
     assert ("Plaza of Heroes" in set(mm.roster_names("R"))) is True
+
+
+def test_a_pathway_held_under_its_full_name_is_in(mm):
+    """roster/Pathway by full name
+
+    Moxfield writes `A // B` and the cycle table holds the front face, so a
+    Pathway in the list was reported as one to buy.
+    """
+    w = mm.roster_walk("Cmdr", {"Darkbore Pathway // Slitherbore Pathway": 1},
+                       "BG", {}, {})
+    rows = [r for _pk, rows, _e in w["pairs"] for r in rows]
+    assert [r[2] for r in rows if r[0] == "Pathway"] == ["IN"]

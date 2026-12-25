@@ -1,6 +1,4 @@
 """Ported from `selftest`: read_decklist, write_deck, diff_multiset."""
-import os
-import tempfile
 from collections import Counter
 
 import pytest
@@ -108,6 +106,34 @@ def test_write_deck_rejects_surviving_cut(mm, good, quiet, tmp_path):
     with pytest.raises(AssertionError):
         quiet(lambda: mm.write_deck("Cmdr", good, str(tmp_path / "d.txt"),
                                     expect_cuts=["Card 0"]))
+
+
+MDFC = "Agadeem's Awakening // Agadeem, the Undercrypt"
+
+
+@pytest.mark.parametrize("held,cut", [
+    (MDFC, "Agadeem's Awakening"),
+    ("Agadeem's Awakening", MDFC),
+    ("Sol Ring", "sol ring"),
+], ids=["write/cut by front face of a full name",
+        "write/cut by full name of a front face",
+        "write/cut in another case"])
+def test_a_surviving_cut_is_caught_however_it_is_spelled(mm, short, quiet,
+                                                         tmp_path, held, cut):
+    """Compared verbatim, a cut spelled another way matched nothing and the
+    check PASSED with the card still in the file."""
+    short[held] = 1
+    with pytest.raises(AssertionError, match="CUT STILL PRESENT"):
+        quiet(lambda: mm.write_deck("Cmdr", short, str(tmp_path / "f.txt"),
+                                    expect_cuts=[cut]))
+
+
+def test_an_add_is_found_by_its_front_face(mm, short, quiet, tmp_path):
+    """write/add by front face"""
+    short[MDFC] = 1
+    assert quiet(lambda: mm.write_deck(
+        "Cmdr", short, str(tmp_path / "g.txt"),
+        expect_adds=["Agadeem's Awakening"])) == 100
 
 
 def test_write_deck_idempotent(mm, good, quiet, tmp_path):

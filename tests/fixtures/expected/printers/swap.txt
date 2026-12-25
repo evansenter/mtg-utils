@@ -8,8 +8,8 @@
   T1 {G}                                         76.3% ->   76.0%     -0.3 ± 3.1   within noise   Birds of Paradise, Elvish Mystic
   T1 {U}                                         80.7% ->   80.7%     +0.0 ± 6.7   within noise   An Offer You Can't Refuse, Brainstorm
   T2 {B}{G}                                      80.7% ->   77.0%     -3.7 ± 1.2   MOVES   Assassin's Trophy
-  line only in the BASE deck, not compared: (3, 3, ('G', 'G'))
-  line only in the SWAPPED deck, not compared: (1, 1, ('W',))
+  T3 {G}{G}                                      80.7% ->   84.0%     +3.3 ± 4.3   within noise   Eternal Witness
+  T1 {W}                                         81.7% ->   80.7%     -1.0 ± 1.9   within noise   Enlightened Tutor, Esper Sentinel
 
 --- play simulation: before -> after ---
   Counterspell T2 (on play)                      67.5% ->   64.8%     -2.7 ± 1.2   within noise
@@ -27,5 +27,5 @@
   Thrasios, Triton Hero on curve (on play)       73.0% ->   74.5%     +1.5 ± 2.3   within noise
   Thrasios, Triton Hero on curve (on draw)       74.8% ->   77.3%     +2.5 ± 2.8   within noise
 
-  1 of 18 lines moved beyond their noise at 95%.
-  Each line is a separate 95% test, so roughly 1 of 18 will read MOVES by chance.
+  1 of 20 lines moved beyond their noise at 95%.
+  Each line is a separate 95% test, so roughly 1 of 20 will read MOVES by chance.

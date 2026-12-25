@@ -163,7 +163,7 @@ def report_contention(cmdr, entries, other_ids, arena=False):
     use = {}
     for pid in other_ids:
         name, cmdrs, main = moxfield_deck(pid)
-        use[name or pid] = set(k.lower() for k in list(main) + cmdrs)
+        use[name or pid] = {front_name(k).lower() for k in [*main, *cmdrs]}
         time.sleep(0.4)
     dropped = sorted(set(use) - set(collapse_temps(use)))
     use = collapse_temps(use)
@@ -176,7 +176,7 @@ def report_contention(cmdr, entries, other_ids, arena=False):
         o = owned.get(n.lower(), 0)
         if o == 0:
             continue
-        others = [l for l, s in use.items() if n.lower() in s]
+        others = [l for l, s in use.items() if front_name(n).lower() in s]
         if len(others) + 1 > o:
             hit = True
             print(f"  {n:30s} owned {o} | also in: {', '.join(sorted(others))}")

@@ -45,7 +45,8 @@ nobody greps. #13 (conditional accelerants), #14 (no mulligan model), #18
 (where the Monte Carlo optimisation stops, and the faster ideas that were
 measured and rejected), #20 (what `floor` can and cannot say about a card
 the ranking page never ranked), #22 (what the format-awareness pass
-deliberately left alone) and #24 (what the 2026-09 audit left alone) are all
+deliberately left alone), #24 (what the 2026-09 audit left alone) and #25
+("any combination of" read as one mana) are all
 that shape: deliberate limitations,
 priced and kept.
 

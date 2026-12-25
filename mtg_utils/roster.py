@@ -200,8 +200,10 @@ def roster_walk(cmdr, entries, walk, scry, owned, fmt=None):
     always empty for this identity.
     """
     names = roster_names(walk)
-    deck_names = ({n.lower() for n in entries}
-                  | {c.lower() for c in as_cmdrs(cmdr)})
+    # Front faces: the cycle tables name a Pathway by its front and Moxfield
+    # writes both halves.
+    deck_names = {front_name(n).lower()
+                  for n in [*entries, *as_cmdrs(cmdr)]}
 
     def legal(n):
         # A name the cache has never seen -- or whose record carries no

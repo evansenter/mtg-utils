@@ -162,6 +162,31 @@ def test_adding_a_card_the_deck_already_has_raises(mm):
     assert "Sol Ring" in str(e.value)
 
 
+MDFC = "Agadeem's Awakening // Agadeem, the Undercrypt"
+
+
+def test_a_basic_the_deck_already_has_can_be_added(mm):
+    """Basics are exempt from the singleton rule, and "this dual for another
+    basic" is an ordinary question. The deck's own spelling is kept, so the
+    copies stay one entry."""
+    out = mm.apply_swaps("Cmdr", {"Mountain": 5, "Mystic Gate": 1},
+                         [("Mystic Gate", "mountain")])
+    assert out == {"Mountain": 6}
+
+
+def test_a_double_faced_card_cannot_be_added_twice(mm):
+    """swap/add by front face of a card held in full"""
+    with pytest.raises(SystemExit, match="already has it"):
+        mm.apply_swaps("Cmdr", {"Island": 1, MDFC: 1},
+                       [("Island", "Agadeem's Awakening")])
+
+
+def test_a_double_faced_card_is_cut_by_its_front_face(mm):
+    """swap/cut by front face of a card held in full"""
+    assert mm.apply_swaps("Cmdr", {MDFC: 1},
+                          [("Agadeem's Awakening", "Swamp")]) == {"Swamp": 1}
+
+
 def test_swapping_a_commander_raises(mm):
     """The commander is not part of the 99 and swapping it changes the
     deck's colour identity -- a different question than this measures, and
@@ -205,6 +230,33 @@ def test_both_sides_are_measured_on_the_same_lines(mm):
     assert c["play"], "no play-simulation rows to compare"
     for r in c["sources"] + c["play"]:
         assert r["delta"] == pytest.approx(r["after"] - r["before"])
+
+
+def test_a_line_that_leaves_the_worst_five_is_still_compared(mm):
+    """Each side was cut to its own worst five BEFORE the two were joined, so
+    a line the swap moved far enough to change rank dropped out and was
+    reported as existing in one deck only. A land-for-land swap changes no
+    spell, so nothing here can be on one side only."""
+    cmdr, entries, scry = _partner(mm)
+    c = mm.compare_swap(cmdr, entries, scry, [("Mystic Gate", "Wooded Bastion")],
+                        sims=300, trials=600)
+    worst = [{r[1:4] for r in c[side]["rows"]} for side in ("base", "after")]
+    assert worst[0] != worst[1], "no line changed rank, so this tests nothing"
+    assert len(c["sources"]) == len(worst[0] | worst[1])
+    assert c["sources_only_before"] == c["sources_only_after"] == []
+
+
+def test_a_line_only_one_deck_has_is_reported_as_such(mm):
+    """swap/cutting the only card with a cost removes its line"""
+    cmdr, entries, scry = _partner(mm)
+    names = mm.flat(cmdr, entries)[len(cmdr):]
+    worst = mm.analyse_mana(cmdr, entries, scry, 300, 60)["rows"]
+    turn, mv, req = next(r[1:4] for r in worst if len(
+        mm.line_candidates(names, scry)[r[1:4]]) == 1)
+    cut = mm.line_candidates(names, scry)[(turn, mv, req)][0]
+    c = mm.compare_swap(cmdr, entries, scry, [(cut, "Wooded Bastion")],
+                        sims=300, trials=60)
+    assert c["sources_only_before"] == [(turn, mv, req)]
 
 
 def test_the_swapped_deck_is_the_swapped_deck(mm):

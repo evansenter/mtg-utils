@@ -142,7 +142,6 @@ def test_the_capture_has_no_order_dependent_pick(mm, arena_cache):
     real data, where the ties are ones nobody chose. Reversed input is the
     cheapest stand-in for "the API listed them in another order".
     """
-    import json
     with open(arena_cache, encoding="utf-8") as f:
         cache = json.load(f)
     ties = 0
