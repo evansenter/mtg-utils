@@ -18,8 +18,7 @@ the one thing the golden suite exists to make impossible.
 | `make_brawl_fixture.py` | Provenance for `brawl.txt`/`brawl.scry.json`, run once on 2026-08-30 |
 | `make_arena_fixture.py` | Provenance for `brawl.arena.json`, run once on 2026-08-30 |
 | `ceiling.rec.json` | A real EDHREC commander page (Thrasios / Tymna), whole cardlists dropped to keep it small |
-| `ceiling.top16.json` | A real edhtop16 response for the same pair, trimmed to 6 tournament entries |
-| `ceiling.scry.json` | Scryfall records for the cards those two rank — a **projection**, see below |
+| `ceiling.scry.json` | Scryfall records for the cards that page ranks, and for some from an edhtop16 capture since removed — a **projection**, see below |
 | `primer.md` | A primer for the `multi` deck carrying one of each `primer` finding |
 | `primer.scry.json` | Scryfall records for the cards `primer.md` links — a **projection** |
 | `partner.decisions.txt` | `partner.txt` with a decision-note block on top — parses to the identical deck |
@@ -66,10 +65,9 @@ keeps only the fields the ceiling path reads (`name`, `type_line`, `prices`,
 and identifiers). The full records for these 117 cards came to 1.2 MB, which is
 a lot of committed bytes to price a dozen rows. Every value in it is verbatim.
 
-**The cache keys matter.** `edhtop16_fetch` keys on `edhtop16/{first}/{name}`,
-so a fixture built at one `first` is a MISS at another and the code goes to the
-network. That happened while these tests were being written: the case stayed
-green against 100 live entries instead of the 6 committed ones. `_no_network`
+**The cache keys matter.** A fixture whose key does not match what the
+code asks for is a MISS, and the code goes to the network. That happened while
+these tests were being written, and the case stayed green against live data. `_no_network`
 in `test_ceiling.py` now makes any outbound call an assertion failure, which is
 the only reliable way to notice.
 

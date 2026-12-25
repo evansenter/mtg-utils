@@ -7,21 +7,16 @@ EDHREC returns front faces only. It reported a card as missing that was in the
 list. `cards.py` exists to centralise exactly that, which is why the audit
 belongs in here rather than in a scratch script.
 
-The two ranking sources disagree about names in opposite directions, verified
-against both live endpoints:
-
-    EDHREC     "Agadeem's Awakening"                     -- front face only
-    edhtop16   "Sink into Stupor // Soporific Springs"   -- full name
-
-so a comparison that handles one is wrong against the other. Everything is
-reduced to the front face.
+EDHREC ranks front faces only ("Agadeem's Awakening") where a decklist spells
+out both halves, so both sides are reduced to the front face.
 
 The other guarded behaviours are all "do not turn an absence of data into a
-confident zero": a capped cardlist, a redirect page, and a tournament sample
-too small to quote.
+confident zero": a capped cardlist, a redirect page, and a page with too few
+decks to quote.
 """
 import json
 import os
+import re
 import shutil
 
 import pytest
@@ -29,18 +24,12 @@ import pytest
 from conftest import FIXTURES, load_fixture_collection, patch_everywhere
 
 REC = os.path.join(FIXTURES, "ceiling.rec.json")
-TOP16 = os.path.join(FIXTURES, "ceiling.top16.json")
 SCRY = os.path.join(FIXTURES, "ceiling.scry.json")
 PAIR = ["Tymna the Weaver", "Thrasios, Triton Hero"]
 
 
 def _rec_page():
     with open(REC, encoding="utf-8") as f:
-        return list(json.load(f).values())[0]
-
-
-def _top16_data():
-    with open(TOP16, encoding="utf-8") as f:
         return list(json.load(f).values())[0]
 
 
@@ -150,10 +139,9 @@ def test_a_dfc_in_the_deck_is_not_reported_missing(mm):
 def test_a_ranked_row_with_a_full_dfc_name_still_matches_the_deck(mm):
     """The mirror of the case above, for the source side.
 
-    edhtop16 ranks "Sink into Stupor // Soporific Springs". parse_edhtop16
-    front-faces it, but ceiling_audit must not depend on having been handed
-    already-normalised rows -- a future third source with a third convention
-    would otherwise report every DFC in the deck as missing. Both sides are
+    EDHREC ranks front faces, but ceiling_audit must not depend on having been
+    handed already-normalised rows -- a source answering in full names would
+    otherwise report every DFC in the deck as missing. Both sides are
     reduced, so either convention works on either side.
     """
     entries = {"Sink into Stupor // Soporific Springs": 1}
@@ -161,56 +149,6 @@ def test_a_ranked_row_with_a_full_dfc_name_still_matches_the_deck(mm):
              "potential_decks": 10, "inclusion": 90.0, "cardlist": "x"}]
     a = mm.ceiling_audit("Cmdr", entries, rows, [], {}, {}, threshold=50.0)
     assert a["missing"] == []
-
-
-def test_edhtop16_full_names_are_reduced_to_the_front_face(mm):
-    """edhtop16 has the OPPOSITE convention from EDHREC -- it returns
-    "Sink into Stupor // Soporific Springs" where EDHREC returns
-    "Agadeem's Awakening". Keying both to the front face is what lets one
-    comparison work against either."""
-    rows, n = mm.parse_edhtop16(_top16_data())
-    assert n >= mm.MIN_ENTRIES
-    assert rows
-    assert not any(" // " in r["name"] for r in rows), \
-        [r["name"] for r in rows if " // " in r["name"]]
-
-
-def test_edhtop16_counts_entries_not_copies(mm):
-    """A card is in a decklist or it is not; a second copy is not a second
-    deck. Counting copies would push a card past 100% inclusion."""
-    rows, n = mm.parse_edhtop16(_top16_data())
-    for r in rows:
-        assert r["num_decks"] <= n
-        assert r["inclusion"] <= 100.0
-
-
-def test_two_copies_in_one_list_are_one_deck(mm):
-    """Built by hand because the committed fixture cannot show this: cEDH
-    lists at this level run no basic lands, so no entry in it holds two cards
-    of the same name and counting copies is indistinguishable from counting
-    entries. A deck with two Islands makes the difference visible -- counted
-    by copy, Island lands at 200%.
-    """
-    data = {"entries": {"edges": [
-        {"node": {"maindeck": [{"name": "Island"}, {"name": "Island"},
-                               {"name": "Sol Ring"}]}},
-        {"node": {"maindeck": [{"name": "Sol Ring"}]}}]}}
-    rows, n = mm.parse_edhtop16(data)
-    by = {r["name"]: r for r in rows}
-    assert n == 2
-    assert by["Island"]["num_decks"] == 1
-    assert by["Island"]["inclusion"] == pytest.approx(50.0)
-    assert by["Sol Ring"]["inclusion"] == pytest.approx(100.0)
-
-
-def test_a_partner_pair_is_one_commander_on_edhtop16(mm):
-    """Querying one half alone resolves to a commander with ZERO entries,
-    which reads as "no cEDH data for Thrasios" rather than as "wrong name".
-    The pair is joined with ' / ' and sorted."""
-    assert mm.edhtop16_commander_name(PAIR) == \
-        "Thrasios, Triton Hero / Tymna the Weaver"
-    assert mm.edhtop16_commander_name("Kinnan, Bonder Prodigy") == \
-        "Kinnan, Bonder Prodigy"
 
 
 # --- the audit --------------------------------------------------------
@@ -254,12 +192,10 @@ def test_the_bar_excludes_what_is_below_it(mm):
 def _no_network(monkeypatch):
     """Make any outbound call a test failure, not a slow pass.
 
-    Written after a case here silently went to the live endpoint: the
-    edhtop16 cache key carries the `first` value, the fixture had been built
-    at first=30, and the lookup at the default first=100 missed and fetched.
-    Every other assertion in that test still passed, against 100 live entries
-    instead of the 6 committed ones -- so the case was green, non-
-    deterministic, and not testing the fixture at all.
+    Written after a case here silently went to the live endpoint: its cache
+    key did not match what the code asked for, so the lookup missed and
+    fetched, and every assertion still passed against live data. The case was
+    green, non-deterministic, and not testing the fixture at all.
     """
     import subprocess
 
@@ -337,57 +273,6 @@ def test_an_empty_page_refuses_to_report_an_all_clear(mm, monkeypatch, tmp_path)
     assert "ranked no cards" in str(e.value)
 
 
-def test_an_edhtop16_sample_carrying_no_decklists_is_refused(mm, monkeypatch,
-                                                            tmp_path):
-    """The empty-payload guard covered EDHREC only, as an `elif`.
-
-    Entries whose maindecks all come back empty pass MIN_ENTRIES and rank
-    nothing, so `want` is empty, no Scryfall call is made, and the audit finds
-    nothing missing. Verified before fixing: the output was a header,
-    "0 cards ranked", an empty table and a $0.00 buy total -- the all-clear
-    from a source that told us nothing that the EDHREC arm already refused.
-    """
-    cache = os.path.join(str(tmp_path), "hollow.json")
-    data = {"entries": {"edges": [{"node": {"maindeck": []}} for _ in range(6)]}}
-    with open(cache, "w", encoding="utf-8") as f:
-        json.dump({"edhtop16/100/Thrasios, Triton Hero / Tymna the Weaver":
-                   data}, f)
-    with pytest.raises(SystemExit) as e:
-        _run_ceiling(mm, monkeypatch, tmp_path, rec_cache=cache, cedh=True)
-    assert "ranked no cards" in str(e.value)
-    assert "6 entries" in str(e.value)
-
-
-def test_a_thin_edhtop16_sample_prints_the_count_and_quotes_nothing(
-        mm, monkeypatch, tmp_path, capsys):
-    """The acceptance criterion. Below five entries every card is 25%, 50%,
-    75% or 100%, and a table of those reads like a strong signal."""
-    thin = os.path.join(str(tmp_path), "thin.json")
-    data = _top16_data()
-    data["entries"]["edges"] = data["entries"]["edges"][:4]
-    with open(thin, "w", encoding="utf-8") as f:
-        json.dump({"edhtop16/100/Thrasios, Triton Hero / Tymna the Weaver": data}, f)
-    got = _run_ceiling(mm, monkeypatch, tmp_path, rec_cache=thin, cedh=True)
-    out = capsys.readouterr().out
-    assert got is None
-    assert "4 tournament entries counted" in out
-    assert "FEWER THAN 5 ENTRIES" in out
-    assert "%" not in out.split("entries counted")[1]
-
-
-def test_a_sufficient_edhtop16_sample_does_quote_percentages(
-        mm, monkeypatch, tmp_path, capsys):
-    """The mirror of the case above: the refusal must be about the sample
-    size, not a report that never quotes anything."""
-    got = _run_ceiling(mm, monkeypatch, tmp_path, rec_cache=TOP16, cedh=True,
-                       threshold=90.0)
-    out = capsys.readouterr().out
-    assert "CEILING vs edhtop16" in out
-    assert "6 tournament entries counted" in out
-    assert "FEWER THAN" not in out
-    assert got is not None and got["missing"]
-
-
 def test_a_fractional_bar_is_printed_unrounded(mm, monkeypatch, tmp_path,
                                               capsys):
     """--bar is a float, so `.0f` announced a bar the rows were not filed
@@ -437,15 +322,6 @@ def test_a_cardview_without_synergy_is_none_not_zero(mm):
     assert by["Mystic Remora"]["synergy"] == 0.0
 
 
-def test_edhtop16_rows_report_synergy_as_unknown(mm):
-    """synergy is an EDHREC statistic. edhtop16 does not carry it, and the key
-    must still be present and None so --sort=synergy against --cedh ranks
-    nothing visibly rather than ranking everything at a fabricated zero."""
-    rows, n = mm.parse_edhtop16(_top16_data())
-    assert rows and n == 6
-    assert all(r["synergy"] is None for r in rows)
-
-
 def test_the_dedup_keeps_the_synergy_of_the_row_it_keeps(mm):
     """A card in two cardlists is kept once, at its HIGHEST inclusion. Its
     synergy has to travel with the row that survived: keeping 88%'s inclusion
@@ -493,7 +369,7 @@ def test_sorting_by_synergy_does_not_move_the_bar(mm):
 
 
 def test_unknown_synergy_sorts_last_not_at_zero(mm):
-    """A --cedh row has no synergy at all. Sorted as 0.0 it lands ABOVE every
+    """A page can leave the figure out. Sorted as 0.0 the row lands ABOVE every
     card with a measured negative synergy -- so the rows the tool knows least
     about would outrank the ones it measured and found wanting."""
     rows = [{"name": "Measured", "num_decks": 9, "potential_decks": 10,
@@ -524,11 +400,19 @@ def test_the_report_prints_synergy_and_says_how_it_sorted(mm, monkeypatch,
 
 def test_the_report_prints_unknown_synergy_as_a_dash(mm, monkeypatch, tmp_path,
                                                      capsys):
-    """--cedh has no synergy for any row, and 0.000 down the column would read
-    as a measured finding that every tournament card is pure goodstuff."""
-    _run_ceiling(mm, monkeypatch, tmp_path, rec_cache=TOP16, cedh=True,
-                 threshold=90.0)
+    """0.000 would read as a measured finding that the card is played at the
+    same rate everywhere."""
+    with open(REC, encoding="utf-8") as f:
+        cache = json.load(f)
+    for page in cache.values():
+        for cl in page["container"]["json_dict"]["cardlists"]:
+            for cv in cl["cardviews"]:
+                cv.pop("synergy", None)
+    rec = tmp_path / "rec.json"
+    rec.write_text(json.dumps(cache), encoding="utf-8")
+    _run_ceiling(mm, monkeypatch, tmp_path, rec_cache=str(rec), threshold=75.0)
     out = capsys.readouterr().out
+    assert re.search(r"%\s+-\s+\d+/\d+", out)
     assert "0.000" not in out
 
 
@@ -905,20 +789,6 @@ def test_a_land_row_is_annotated_never_suppressed(mm, monkeypatch, tmp_path,
     assert "Glacial Fortress" in names
     assert "Canopy Vista" in names
 # --- deterministic order ----------------------------------------------
-def test_edhtop16_rows_have_a_total_order(mm):
-    """Rows tie constantly and the tiebreak must not be an accident.
-
-    A six-entry sample puts a dozen cards at exactly 100%, and the order of
-    equal rows used to fall out of set iteration -- which Python randomises
-    per process, so `ceiling --cedh` printed a different ranking on every
-    run and whichever card floated to the top read as the strongest signal.
-    Found by snapshotting the printer and watching the snapshot fail on its
-    second run.
-    """
-    rows, _ = mm.parse_edhtop16(_top16_data())
-    assert rows == sorted(rows, key=lambda r: (-r["inclusion"], r["name"]))
-    ties = [r["name"] for r in rows if r["inclusion"] == rows[0]["inclusion"]]
-    assert len(ties) > 1, "fixture no longer exercises the tie case"
 
 
 def test_edhrec_rows_have_a_total_order(mm):
@@ -938,23 +808,3 @@ def test_the_audit_has_a_total_order(mm, sort):
             for n in ("Zzz Card", "Aaa Card", "Mmm Card")]
     a = mm.ceiling_audit("Cmdr", {}, rows, [], {}, {}, threshold=50.0, sort=sort)
     assert [m["name"] for m in a["missing"]] == ["Aaa Card", "Mmm Card", "Zzz Card"]
-
-
-@pytest.mark.parametrize("message,closed", [
-    ("Only persisted queries are allowed in production. "
-     "Plain text queries are disabled.", True),
-    ("Cannot query field 'x' on type 'Commander'.", False),
-], ids=["cedh/closed api is named", "cedh/other errors pass through"])
-def test_an_edhtop16_error_says_what_it_means(mm, monkeypatch, message, closed):
-    """edhtop16 closed its API to outside queries. The raw error read as a bug
-    in this tool's query; any other error must still be shown as it came."""
-    import subprocess
-    reply = json.dumps({"errors": [message]})
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k:
-                        subprocess.CompletedProcess(a, 0, stdout=reply))
-    with pytest.raises(SystemExit) as e:
-        mm.edhtop16_fetch("Kinnan, Bonder Prodigy")
-    text = str(e.value)
-    assert ("no longer accepts queries" in text) is closed
-    assert ("Drop --cedh" in text) is closed
-    assert (message in text) is not closed

@@ -1043,14 +1043,6 @@ cardlist whose header names a card type is allowed to bound anything, and
 `test_a_selection_cardlist_never_bounds_anything` asserts the four real depths
 so the case cannot pass by testing a list that happens to be absent.
 
-**`--cedh` does not have this problem, and must not inherit its rule.**
-edhtop16 returns whole decklists, so a card it does not rank was in zero of
-them: a measured 0% with a real denominator, printed as `0/6`. The two
-conventions are opposite and each is wrong applied to the other source —
-bounding an edhtop16 absence understates the one source that can actually say
-"nobody plays this", and zeroing an EDHREC absence invents a figure for every
-card the page merely stopped short of.
-
 **Not fixed, deliberately: there is no deeper endpoint.** EDHREC's per-type
 pages go further down than the commander page does, at one request per type
 per commander. That is 8–13 extra fetches on a rate-limited endpoint to
@@ -1063,15 +1055,6 @@ population, so inclusion is the wrong instrument; `roster` already walks every
 cycle slot best-first and `ceiling` annotates its land rows against that walk.
 Excluded and counted, never silently absent — a shorter table reads as less
 work to do.
-
-Under `--cedh` that argument does not hold, and the report says so rather than
-repeating it: edhtop16 counts tournament decklists, where a land's inclusion is
-as measured as anything else on the page. Lands are still excluded there, but
-as a **choice** — so a `--cedh` run cuts from the same set an EDHREC run does,
-and because `roster` ranks a manabase on quality rather than on how many people
-play it. Printing the EDHREC reason under `--cedh` justified dropping 38 of 98
-cards with a fact about the other source, which is the same shape as the two
-absence conventions above: each is wrong applied to the wrong source.
 
 **Rows above the bar are printed rather than counted away.** This is the
 incident the command was written after: four cuts proposed in one session with
@@ -1220,9 +1203,9 @@ put a format. Mixing formats in one table would put decks measured at different
 deck sizes and against different legality keys under one heading, which is
 exactly the comparison the table exists to make safe. Run it once per format.
 
-### EDHREC and edhtop16 are still the only ranking sources
+### EDHREC is still the only ranking source
 
-Neither has a Standard Brawl population and there is no third endpoint to add.
+It has no Standard Brawl population and there is no other endpoint to add.
 `ceiling` and `floor` therefore WARN and, for `ceiling`, filter -- rather than
 refuse. Refusing was the other option the report proposed and it is worse: the
 cross-format ranking is a real archetype signal when it is read as one, and the
@@ -1550,3 +1533,26 @@ fewer lands looked harmless; it now reads 51.2%. Adding two reads 61.6%, not
 
 A multicolour deck has several basics and the sweep still takes the first one
 listed, so which colour it cuts depends on the decklist's order.
+
+---
+
+## 28. `--cedh` and edhtop16 were removed — CHANGED
+
+`ceiling --cedh` and `floor --cedh` read tournament inclusion from edhtop16,
+which closed its API to outside queries in late 2026. After that the flag could
+only answer for a commander already in someone's `--rec-cache`, so it was
+removed on purpose, as the one exception to "the CLI surface only grows".
+`--page cedh` reads EDHREC's own cEDH page instead. That page is what EDHREC
+labels cEDH, not tournament entries.
+
+Going with it: `sources/edhtop16.py`, `MIN_ENTRIES` (now `MIN_DECKS`, which
+guards EDHREC's bracket pages), and `floor`'s rule that an unranked card was a
+measured 0%. That rule was right only for a source that counts whole decklists.
+EDHREC stops partway down each list, so an unranked card there is a bound. If a
+whole-decklist source ever returns, it needs the old rule back.
+
+`report_ceiling`, `report_floor` and `fetch_ranking` take the options after
+`rec_cache` by keyword only, so an old positional call is a TypeError rather
+than a table read at a 0% bar.
+
+No EDHREC figure moved.

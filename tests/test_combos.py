@@ -14,8 +14,8 @@ commander demoted from `included` to "one card away, needs <the commander>".
 The output is not merely wrong there, it is reassuring: a list being assessed
 for a bracket reads "in-deck combos: 0" and stops.
 
-Three sources, three conventions, and no two agree -- EDHREC answers in front
-faces, edhtop16 and Spellbook in full names. See cards.front_name.
+The sources do not agree -- EDHREC answers in front faces, Spellbook in full
+names. See cards.front_name.
 """
 import json
 from collections import Counter

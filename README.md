@@ -248,7 +248,7 @@ five points; `KNOWN_ISSUES.md` #13 records them instead.
 | `diff` | Card-multiset diff of a local list against the live Moxfield deck |
 | `pass` | One deck or a plan of several: swap, compare, check, write. Exits 2 if a deck breaks a rule |
 | `audit` | verify + mana + roster + combos + own |
-| `ceiling` | EDHREC (or `--cedh` edhtop16) inclusion: what is above the bar and missing, with ownership and price |
+| `ceiling` | EDHREC inclusion: what is above the bar and missing, with ownership and price |
 | `floor` | The inverse: what is **in** the list and below the bar, so a cut has a number beside it |
 | `primer` | Check every `[[Card]]` link in a primer against the list (`--primer`); exits 2 on a finding |
 | `calibrate` | Re-measure every live deck into one table |
@@ -351,17 +351,12 @@ them. A card Scryfall cannot find also fails `--bracket`.
 ```
 python3 mana_model.py ceiling deck.txt --rec-cache edhrec.json --bar 65
 python3 mana_model.py ceiling deck.txt --page optimized  # EDHREC's page for one bracket
-python3 mana_model.py ceiling deck.txt --cedh          # edhtop16 instead, cache only
 ```
 
 **The default page covers every deck for the commander**, so on a stronger list
 it can find nothing missing. `--page` reads EDHREC's page for one bracket
 (`exhibition`, `core`, `upgraded`, `optimized`, `cedh`), in `ceiling` and in
 `floor`. Those are EDHREC's own labels, not the official brackets.
-
-**`--cedh` works only from an existing `--rec-cache`.** edhtop16 stopped
-accepting queries from outside its own site in late 2026. For any commander not
-already cached, `ceiling` and `floor` stop and say so.
 
 Which cards above the inclusion bar for this commander are **not** in the list,
 whether they are already owned, and what the rest cost. **Network** on a cache
@@ -379,14 +374,13 @@ Four things this encodes so they are not rediscovered:
   command refuses to print an all-clear from a page that ranked nothing.
 - **Cardlists are capped at 50.** Absence from a capped list is unknown
   inclusion, never 0%, and the report says so.
-- **The two sources disagree about names in opposite directions** — EDHREC
-  returns front faces (`Agadeem's Awakening`), edhtop16 returns full names
-  (`Sink into Stupor // Soporific Springs`). Everything is keyed to the front
-  face; getting this wrong once reported an in-deck card as missing.
+- **EDHREC returns front faces** (`Agadeem's Awakening`) where a decklist spells
+  out both halves. Everything is keyed to the front face; getting this
+  wrong once reported an in-deck card as missing.
 
-With `--cedh`, the tournament entry count is printed beside every percentage,
-and below five entries **no percentage is quoted at all** — at four entries
-every card is 25%, 50%, 75% or 100%.
+With `--page`, the number of decks behind the page is printed, and below five
+decks **no percentage is quoted at all** — at four, every card is 25%, 50%, 75%
+or 100%.
 
 #### Decision notes: why a card is *not* in the list
 
@@ -530,15 +524,13 @@ Two rules the column follows:
   them.
 - **Unknown synergy prints `-` and sorts last, never 0.0.** Zero is a *measured*
   value — it is what a card played at the same rate everywhere scores — so a
-  missing figure rendered as zero is a specific, plausible, wrong claim. Every
-  `--cedh` row is unknown: edhtop16 does not carry the statistic.
+  missing figure rendered as zero is a specific, plausible, wrong claim.
 
 ### `floor` — what is in the list and the population is not playing
 
 ```
 python3 mana_model.py floor deck.txt --rec-cache edhrec.json
 python3 mana_model.py floor deck.txt --bar 40 --sort=synergy
-python3 mana_model.py floor deck.txt --cedh          # edhtop16 instead, cache only
 ```
 
 `ceiling` prices an **addition**. Nothing here priced a **cut**, so every cut
@@ -609,11 +601,6 @@ Three rules the bound follows:
 - **A type the page never ranked gets no bound at all** — printed as `?`, not
   as a low number and not as an empty cell. "The page could not say" and
   "below the floor" are different statements and only one is evidence.
-
-With `--cedh` the rule inverts, and it has to: edhtop16 counts **whole
-decklists**, so a card it does not rank appeared in zero of them. That is a
-*measured* 0%, printed with the entry count beside it (`0/6`), not a bound.
-Reading either source's convention onto the other is wrong in both directions.
 
 #### Lands are excluded
 
@@ -855,7 +842,7 @@ mtg_utils/
   decklist.py      read_decklist, flat, as_cmdrs, write_deck, diff_multiset
   primer.py        [[Card]] link parsing
   sources/         scryfall, moxfield, spellbook, collection, edhrec,
-                   edhtop16, ranking (picks between those two), arena
+                   ranking, arena
   analysis.py      verify, analyse_mana, sweep_variants, compare_swap,
                    ceiling_audit, floor_audit, buy_list, ...
   report/          the report_* printers, split by question: mana, deck,

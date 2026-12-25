@@ -37,7 +37,6 @@ import pytest
 from conftest import FIXTURES
 
 REC = os.path.join(FIXTURES, "floor.rec.json")
-TOP16 = os.path.join(FIXTURES, "ceiling.top16.json")
 PARTNER = os.path.join(FIXTURES, "partner.txt")
 PAIR = ["Tymna the Weaver", "Thrasios, Triton Hero"]
 
@@ -391,46 +390,6 @@ def test_a_row_with_no_synergy_sorts_last_rather_than_at_zero(mm):
                                                "Unknown"]
 
 
-# --- the source distinction -------------------------------------------
-def test_an_edhtop16_card_the_source_never_ranked_is_a_measured_zero(mm):
-    """The opposite rule from EDHREC, and it has to be, because edhtop16
-    counts WHOLE decklists. A card it does not rank appeared in zero of them,
-    which is a real 0% with a real denominator -- bounding it instead would
-    understate the one source that can actually say "nobody plays this"."""
-    with open(TOP16, encoding="utf-8") as f:
-        rows, n = mm.parse_edhtop16(list(json.load(f).values())[0])
-    cmdr, entries, scry = _partner(mm)
-    a = mm.floor_audit(cmdr, entries, rows, {}, scry, threshold=50.0,
-                       exhaustive=True, sample=n)
-    assert a["unranked"] == [], "an exhaustive source leaves nothing unranked"
-    zeros = [r for r in a["below"] if r["inclusion"] == 0.0]
-    assert zeros
-    for r in zeros:
-        assert r["num_decks"] == 0
-        # The sample the zero came from, printed beside it. At six entries a
-        # 0% is a much weaker statement than at six hundred.
-        assert r["potential_decks"] == n
-
-
-def test_the_same_card_is_bounded_on_edhrec_and_zeroed_on_edhtop16(mm):
-    """The two rules side by side on one card, so neither can quietly become
-    the other. Reading edhtop16's convention onto EDHREC invents a 0% for
-    every card the page merely stopped short of."""
-    rows = [{"name": "Sol Ring", "num_decks": 6, "potential_decks": 6,
-             "inclusion": 100.0, "synergy": None, "cardlist": "x"}]
-    floors = {"Instants": {"header": "Instants", "entries": 42,
-                           "floor": 5.06, "capped": False}}
-    entries = {"Sol Ring": 1, "Negate": 1}
-    scry = {"sol ring": {"type_line": "Artifact"},
-            "negate": {"type_line": "Instant"}}
-
-    rec = mm.floor_audit("Cmdr", entries, rows, floors, scry)
-    assert [u["name"] for u in rec["unranked"]] == ["Negate"]
-    assert rec["below"] == []
-
-    top = mm.floor_audit("Cmdr", entries, rows, {}, scry, exhaustive=True)
-    assert top["unranked"] == []
-    assert [(r["name"], r["inclusion"]) for r in top["below"]] == [("Negate", 0.0)]
 
 
 # --- the report -------------------------------------------------------
@@ -760,27 +719,6 @@ def test_the_report_says_lands_are_excluded(mm, no_network):
     assert "EDHREC land data reflects a budget population" in out
 
 
-def test_the_lands_caveat_does_not_cite_edhrec_under_cedh(mm, no_network):
-    """38 of 98 cards drop out of a --cedh run, and the reason printed for it
-    was a fact about the OTHER source: edhtop16 counts tournament decklists,
-    where a land's inclusion is as measured as anything else. Same shape as
-    the two absence conventions this feature keeps apart -- each is wrong
-    applied to the other source."""
-    _a, out = _run(mm, rec_cache=TOP16, cedh=True)
-    assert "LANDS ARE EXCLUDED" in out
-    assert "roster" in out
-    # The claim that was wrong here, specifically. Naming EDHREC as the other
-    # mode is fine and is what the replacement does -- citing its population
-    # as the REASON these 38 cards were dropped is not.
-    assert "budget population" not in out
-    assert "a choice rather than a limit of the data" in out
-    # ...and the EDHREC run still gives the EDHREC reason, so this is a branch
-    # rather than the argument being dropped from both.
-    _a2, out2 = _run(mm, rec_cache=REC)
-    assert "budget population" in out2
-    assert "a choice rather than a limit of the data" not in out2
-
-
 def test_an_empty_page_refuses_to_price_a_cut(mm, no_network, tmp_path):
     """A redirect page ranks zero cards. Falling through, every card in the
     list comes back unranked and unbounded -- a report that reads as a deck of
@@ -792,58 +730,3 @@ def test_an_empty_page_refuses_to_price_a_cut(mm, no_network, tmp_path):
     with pytest.raises(SystemExit) as e:
         _run(mm, rec_cache=cache)
     assert "ranked no cards" in str(e.value)
-
-
-def test_an_edhtop16_sample_carrying_no_decklists_is_refused(
-        mm, no_network, tmp_path):
-    """The guard that could not reach this source.
-
-    Five or more entries whose maindecks all come back empty PASS the
-    MIN_ENTRIES check and rank nothing, so the empty-payload guard has to
-    cover both sources -- as an `elif` on the EDHREC branch it could not. Left
-    to fall through, every card in the list prints at a measured 0% against a
-    denominator read off a ranked row that does not exist: `0/None`, the whole
-    deck, from a payload that told us nothing.
-    """
-    cache = os.path.join(str(tmp_path), "hollow.json")
-    data = {"entries": {"edges": [{"node": {"maindeck": []}} for _ in range(6)]}}
-    with open(cache, "w", encoding="utf-8") as f:
-        json.dump({"edhtop16/100/Thrasios, Triton Hero / Tymna the Weaver":
-                   data}, f)
-    with pytest.raises(SystemExit) as e:
-        _run(mm, rec_cache=cache, cedh=True)
-    assert "ranked no cards" in str(e.value)
-    # Names the shape, so the message is actionable rather than just a stop.
-    assert "6 entries" in str(e.value)
-
-
-def test_the_zero_denominator_is_the_sample_not_a_ranked_row(mm):
-    """A zero row is exactly the case where there may be no ranked row to read
-    a denominator off, so the sample is passed in rather than inferred. Given
-    one, it wins over any row: the number of decklists counted is what a 0%
-    is a fraction of."""
-    rows = [{"name": "Sol Ring", "num_decks": 6, "potential_decks": 99,
-             "inclusion": 100.0, "synergy": None, "cardlist": "x"}]
-    a = mm.floor_audit("Cmdr", {"Negate": 1}, rows, {},
-                       {"negate": {"type_line": "Instant"}},
-                       exhaustive=True, sample=6)
-    zero = a["below"][0]
-    assert (zero["name"], zero["num_decks"], zero["potential_decks"]) == \
-        ("Negate", 0, 6)
-
-
-def test_a_thin_edhtop16_sample_quotes_nothing(mm, no_network, tmp_path):
-    """Same refusal `ceiling` makes, for the same reason: below five entries
-    every card is 25%, 50%, 75% or 100%, and an ascending table of those reads
-    like a list of cards to cut."""
-    thin = os.path.join(str(tmp_path), "thin.json")
-    with open(TOP16, encoding="utf-8") as f:
-        data = list(json.load(f).values())[0]
-    data["entries"]["edges"] = data["entries"]["edges"][:4]
-    with open(thin, "w", encoding="utf-8") as f:
-        json.dump({"edhtop16/100/Thrasios, Triton Hero / Tymna the Weaver": data}, f)
-    got, out = _run(mm, rec_cache=thin, cedh=True)
-    assert got is None
-    assert "4 tournament entries counted" in out
-    assert "FEWER THAN 5 ENTRIES" in out
-    assert "%" not in out.split("entries counted")[1]

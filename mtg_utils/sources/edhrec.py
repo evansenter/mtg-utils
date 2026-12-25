@@ -171,8 +171,7 @@ def parse_commander_page(data):
                     "cardlist": cl.get("header") or "?"}
     # Total order: ties break by name. Insertion order happens to be stable
     # here because the page JSON is, but relying on that makes the ordering
-    # an accident of the source rather than a property of this function --
-    # and the edhtop16 parser had exactly that bug.
+    # an accident of the source rather than a property of this function.
     return sorted(rows.values(),
                   key=lambda r: (-r["inclusion"], r["name"])), capped
 

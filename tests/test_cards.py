@@ -189,13 +189,13 @@ def test_front_name(mm, name, want):
 def test_front_name_is_the_join_between_the_two_conventions(mm):
     """The reason this function exists.
 
-    EDHREC returns front faces only and edhtop16 returns full names, so the
+    EDHREC returns front faces only and Spellbook returns full names, so the
     SAME card arrives spelled two ways, and a decklist spells it a third.
     All three have to land on one key or the audit reports an in-deck card
     as missing -- which is exactly what the hand-rolled version did.
     """
     decklist = "Sink into Stupor // Soporific Springs"
-    edhtop16 = "Sink into Stupor // Soporific Springs"
+    spellbook = "Sink into Stupor // Soporific Springs"
     edhrec = "Sink into Stupor"
-    keys = {mm.front_name(x).lower() for x in (decklist, edhtop16, edhrec)}
+    keys = {mm.front_name(x).lower() for x in (decklist, spellbook, edhrec)}
     assert keys == {"sink into stupor"}, keys

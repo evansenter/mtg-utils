@@ -84,7 +84,7 @@ python3 mana_model.py audit deck.txt --cache scry.json
 python3 mana_model.py mana tests/fixtures/multi.txt --cache tests/fixtures/multi.scry.json
 python3 mana_model.py variants deck.txt --swap="Clifftop Retreat->Rugged Prairie"
 python3 mana_model.py skeleton deck.txt --cache scry.json
-python3 mana_model.py ceiling deck.txt --bar 65      # network; --cedh reads cache only
+python3 mana_model.py ceiling deck.txt --bar 65      # network
 python3 mana_model.py floor deck.txt --bar 50        # network; ceiling's inverse
 python3 -m mtg_utils --help              # equivalent entry point
 
@@ -260,8 +260,8 @@ which Scryfall does not carry. `sources/arena.py` resolves the
 `(SET) NUMBER` an Arena import line needs, and is the one source module whose
 SELECTION rules matter more than its fetch -- `pick_arena_printing` is pure so
 they can be tested without the network. `sources/ranking.py` sits above
-`edhrec.py` and `edhtop16.py` and picks between them: `ceiling` and `floor` read the same two endpoints through
-the same slug and name rules, so the fetch and the "no response" guard live
+`edhrec.py`: `ceiling` and `floor` read the same page through the same slug and
+name rules, so the fetch and the "no response" guard live
 there rather than once per printer. It prints nothing — both printers emit
 their header between the fetch and their remaining guards, and `ceiling`'s
 bytes are snapshotted.
@@ -289,10 +289,11 @@ live with their consumer rather than in a shared constants module.
 **The CLI surface only grows.** Existing subcommands, flags and argument names
 do not change or disappear — anything already in use keeps working. Adding a
 subcommand or a flag is fine and has happened (`ceiling`; `--reps`, `--seed`,
-`--swap`, `--rec-cache`, `--cedh`, `--bar`, `--format`, `--size`, `--colours`,
+`--swap`, `--rec-cache`, `--bar`, `--format`, `--size`, `--colours`,
 `--turns`, `--arena`, `--arena-cache`, `--lines`, `--bracket`, `--page`,
 `--plan`, `--out-dir`), and costs one `--help`
-snapshot. Renaming or removing one is not.
+snapshot. Renaming or removing one is not. `--cedh` is the one exception: its
+source closed, and the user chose to drop it (`KNOWN_ISSUES.md` #28).
 
 A flag that changes DEFAULT behaviour is a different thing from a flag that
 adds a mode, and none of the ones above does: every one defaults to what the
@@ -317,7 +318,7 @@ banner with a different module's docstring, and `--help` is snapshot-tested.
 
 `tests/fixtures/` holds five decks — mono-colour, multicolour, colourless, a
 partner pair and a 60-card Standard Brawl list — plus frozen Scryfall caches, a
-ManaBox export, the `ceiling.*` captures for EDHREC and edhtop16,
+ManaBox export, the `ceiling.*` captures for EDHREC,
 `floor.rec.json`, `brawl.arena.json`, and `fetchland.scry.json` and
 `landcosts.scry.json`, caches with no deck beside them. **They are frozen inputs. Never edit one; add a new one.**
 
@@ -387,9 +388,8 @@ something; use it, and never encode which file a printer currently lives in.
 
 The third is newer and cost a green-but-meaningless test: **a cache key that
 does not match what the code asks for sends the suite to the network, and
-everything still passes.** `edhtop16_fetch` keys on `edhtop16/{first}/{name}`,
-a fixture built at `first=30` missed at the default `first=100`, and the case
-ran against 100 live entries instead of the 6 committed ones. It happened
+everything still passes.** It happened to a ranking case, which ran against
+100 live entries instead of the 6 committed ones. It happened
 again to five `roster --colours` tests, whose walk looked up two cards the
 brawl cache never held. `_no_network` in `tests/conftest.py` is now autouse and
 refuses `curl` for the whole suite, so a miss fails the test that missed; a
@@ -448,8 +448,8 @@ test that wants a canned response patches `subprocess.run` itself.
   Spellbook is the sharpest: sent a front face it does not fail, it drops the
   card, re-derives the deck's colour identity from what is left, and answers
   confidently about a different deck.
-- **Both ranking sources are COMMANDER populations, in every format.** Neither
-  says so in its payload. `population_mismatch` is the warning, and it is
+- **EDHREC ranks a COMMANDER population, in every format,** and does not say so
+  in its payload. `population_mismatch` is the warning, and it is
   printed above the first figure rather than under the table — a caveat below
   the numbers is one the reader meets after believing them.
 - **Silence is not evidence.** Wherever a row is REMOVED from a report the rule
@@ -481,27 +481,12 @@ test that wants a canned response patches `subprocess.run` itself.
   and it is also why the Sorcery stem is `Sorcer`: the header is `Sorceries`,
   which does not contain the word `Sorcery`, so an identity match bounds no
   sorcery on any page and does it silently.
-- **Absence means opposite things on the two ranking sources.** EDHREC ranks
-  the top of each cardlist and stops, so an absent card is of unknown
-  inclusion, bounded by that list's floor and never rendered as a figure.
-  edhtop16 counts whole decklists, so an absent card was in zero of them — a
-  measured 0% that must be printed with its denominator. Applying either rule
-  to the other source is wrong: one understates the only source that can say
-  "nobody plays this", the other invents a number for every card a page merely
-  stopped short of.
-- **The two ranking sources disagree about card names, in opposite
-  directions.** EDHREC returns front faces only (`Agadeem's Awakening`);
-  edhtop16 returns full names (`Sink into Stupor // Soporific Springs`).
-  Everything is reduced to the front face on both sides. A comparison written
-  for one source is wrong against the other, and the symptom is an in-deck card
+- **A card EDHREC does not rank is never 0%.** It ranks the top of each cardlist
+  and stops, so an absent card is of unknown inclusion, bounded by that list's
+  floor and never rendered as a figure.
+- **EDHREC returns front faces only** (`Agadeem's Awakening`). Both sides are
+  reduced to the front face; the symptom of missing one is an in-deck card
   reported as missing.
-- **edhtop16 commander names go through `json.dumps` as GraphQL variables.**
-  Hand-built backslash escaping breaks on apostrophes, which most popular cEDH
-  commanders have. A partner pair is ONE commander there, `" / "`-joined and
-  sorted; querying one half returns a commander with zero entries, which reads
-  as "no cEDH data" rather than "wrong name".
-- **edhtop16's API is closed to outside queries**, though its llms.txt still
-  calls it public. Do not replay the site's own saved queries to get around it.
 - **Do not reformat wholesale.** A repo-wide formatter run buries the real diff.
   If you want formatting, it is its own commit and you say so.
 - **Comments that explain why a line exists usually name a bug it prevents.**

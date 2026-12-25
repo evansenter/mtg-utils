@@ -12,9 +12,7 @@ from mtg_utils.sources import UA_TOOL
 def spellbook_name(name, scry=None):
     """A decklist name written the way Commander Spellbook can match it.
 
-    THE FULL `A // B` FORM, which is the opposite of what EDHREC wants and the
-    same as what edhtop16 wants -- a third source, a third convention, and no
-    two of them agree.
+    THE FULL `A // B` FORM, which is the opposite of what EDHREC wants.
 
     Spellbook resolves a double-faced card by its full name only. Sent the
     front face alone it does not fail: it silently drops the card, derives the
