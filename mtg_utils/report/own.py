@@ -1,7 +1,6 @@
 """Ownership printers: what you have, what competes for it, what to add.
 
-All three read the ManaBox collection. `ceiling` also reaches two ranking
-endpoints and Commander Spellbook, and cross-references the roster walk; see
+All three read the ManaBox collection. `ceiling` also reaches EDHREC and Commander Spellbook, and cross-references the roster walk; see
 mtg_utils/sources/ for the traps each one carries.
 
 `ceiling`'s inverse, `floor`, is NOT here -- it answers "what is in the 100",
