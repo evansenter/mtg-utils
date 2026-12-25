@@ -190,6 +190,53 @@ def enters_tapped(face, card=None):
     return tapped, cond
 
 
+# "unless you control a Mountain or a Forest" -- a condition naming nothing but
+# basic land types, which is the one kind a decklist can rule out for certain.
+_BASIC_TYPES = "|".join(BASIC_TYPE_COLOUR)
+TYPE_CONDITION = re.compile(
+    rf"unless you control an? ({_BASIC_TYPES})(?: or an? ({_BASIC_TYPES}))?\.")
+
+
+# Any card, land or not, that can hand a land a type its type line lacks:
+# Dryad of the Ilysian Grove, Realmwright, Multiversal Passage.
+GRANTS_TYPE = re.compile(r"every basic land type|choose a basic land type")
+
+# The same for one named type: "Each land is a Swamp" (Urborg), "Lands you
+# control are Swamps" (Swampbenders), "Nonbasic lands are Mountains" (Blood
+# Moon). Not "If that land is a Mountain", which asks and grants nothing.
+GRANTS_NAMED_TYPE = (r"(?<!if that )\blands? (?:you control )?(?:is|are) "
+                     r"(?:an? )?(?:\w+, )*(?:and )?(?:{})s?\b")
+
+
+def never_untapped(face, name, deck_names, scry):
+    """True when nothing else in the deck supplies a type this land asks for.
+
+    Mistrise Village in a mono-blue deck always enters tapped, and reading the
+    wording alone called it conditional, which both models score as untapped.
+    A deck with even one such card keeps the conditional reading: how often it
+    is in play is not priced, the same as any checkland.
+    """
+    m = TYPE_CONDITION.search((face.get("oracle_text") or "").lower())
+    if not m:
+        return False
+    wanted = [t for t in m.groups() if t]
+    grants = re.compile(GRANTS_NAMED_TYPE.format("|".join(wanted)))
+    for other in deck_names:
+        card = scry.get(other.lower())
+        if not card or other.lower() == name.lower():
+            continue
+        texts = [(f.get("oracle_text") or "").lower() for f in faces(card)]
+        if any(GRANTS_TYPE.search(t) or grants.search(t) for t in texts):
+            return False
+        lf = land_face(card)
+        if not lf:
+            continue
+        types = (lf.get("type_line") or "").lower()
+        if any(t in types for t in wanted):
+            return False
+    return True
+
+
 def fetch_targets(txt):
     out = set()
     if "search your library for a" not in txt:

@@ -5,7 +5,8 @@ import re
 
 from mtg_utils.cards import (enters_tapped_turn, front,
                              front_name, has_land_back,
-                             is_front_land, is_tapped_fetcher, land_face)
+                             is_front_land, is_tapped_fetcher, land_face,
+                             never_untapped)
 from mtg_utils.castability import (PLAYSIM_MAX_TURNS, PLAYSIM_TURNS,
                                    at_least_in_draw, castable_faces,
                                    pip_string, pips_from_cost,
@@ -79,6 +80,9 @@ def verify(cmdr, entries, scry, fmt=None):
             # carries no turn clause, so `tfrom` stays None and it lands in
             # the truly-tapped bucket below, not the turn-conditional one.
             t = t or is_tapped_fetcher(lf, c)
+            # The library only, as build_land_profiles is handed it.
+            if never_untapped(lf, n, entries, scry):
+                t, cm = True, None
             # The name is listed once; the COUNT is by quantity, so it is in
             # the same units as `lands` beside it in the header. They coincide
             # in singleton Commander -- basics are the only entries above one

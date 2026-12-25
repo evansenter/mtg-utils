@@ -9,7 +9,7 @@ from mtg_utils.cards import (COLOURS, MANA_SYMBOLS, BASIC_TYPE_COLOUR, enters_ta
                              enters_tapped_turn,
                              fetch_targets, fetches_basic, front, has_land_back,
                              is_basic, is_front_land, is_tapped_fetcher,
-                             land_face, mana_amount)
+                             land_face, mana_amount, never_untapped)
 
 FILTER_LANDS = {
     "mystic gate": "WU", "sunken ruins": "UB", "graven cairns": "BR",
@@ -250,7 +250,27 @@ def drop_restricted(txt, pm, amount):
     return {x for x in free_cols if x in MANA_SYMBOLS}, free_amount, False
 
 
+# A mana ability paid for with a permanent: Phyrexian Tower's "{T}, Sacrifice a
+# creature: Add {B}{B}", Holdout Settlement's "{T}, Tap an untapped creature
+# you control", Crystal Vein's "{T}, Sacrifice this land".
+SPENDS_PERMANENT = re.compile(
+    r"^[^:\n]*\b(?:sacrifice|tap an untapped)\b[^:\n]*:[^\n]*\badd\b")
+
+
+def drop_spent(txt):
+    """A LAND's text without the mana abilities that spend a permanent.
+
+    Read as free, Phyrexian Tower was a {B}{B} land every turn. Unchanged when
+    nothing else on the land makes mana. Not applied to accelerants: a
+    sacrifice outlet such as Ashnod's Altar is counted as a source on purpose.
+    """
+    free = "\n".join(l for l in txt.split("\n")
+                     if not SPENDS_PERMANENT.match(l))
+    return free if unrestricted_mana(free)[1] else txt
+
+
 def build_land_profiles(deck_names, scry):
+    deck_names = list(deck_names)
     profiles = []
     for n in deck_names:
         c = scry.get(n.lower())
@@ -288,6 +308,8 @@ def build_land_profiles(deck_names, scry):
                     if any(t in tl for t, col in BASIC_TYPE_COLOUR.items() if col in ft):
                         pm.update(x for x in (lf2.get("produced_mana") or []) if x in COLOURS)
         tapped, cond, tapped_from = enters_tapped_turn(lf, c)
+        if never_untapped(lf, n, deck_names, scry):
+            tapped, cond = True, None
         amount = 1 if kind in ("filter", "fetch") else mana_amount(txt)
         restricted = False
         # "Spend this mana only to cast..." is not mana for a generic total,
@@ -296,6 +318,11 @@ def build_land_profiles(deck_names, scry):
         # or fetch land is skipped outright, since its `pm` was rebuilt above
         # from the pairing or the fetch targets rather than read off the text.
         if kind == "normal":
+            free = drop_spent(txt)
+            if free != txt:
+                txt = free
+                cols, amount = unrestricted_mana(txt)
+                pm = cols or pm
             pm, amount, restricted = drop_restricted(txt, pm, amount)
         profiles.append({
             "name": name, "kind": "land",
