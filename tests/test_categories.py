@@ -99,8 +99,8 @@ def _deck(**cards):
 def test_what_counts_as_a_loss(was, now, lost):
     (row,) = category_changes(_deck(**was), _deck(**now))
     assert row["lost"] == lost
-    assert row["out"] == sorted(set(was) - set(now))
-    assert row["in"] == sorted(set(now) - set(was))
+    assert row["out"] == sorted(Counter(was) - Counter(now))
+    assert row["in"] == sorted(Counter(now) - Counter(was))
 
 
 # --- the tag file ------------------------------------------------------
@@ -158,6 +158,12 @@ def test_a_renamed_tag_is_reported_even_with_an_old_copy(served, rows, ids,
     assert "no 'sweeper' tag any more" in problem
 
 
+def test_a_cache_that_cannot_be_opened_is_not_fatal(served, ids, tmp_path):
+    date, got, problem = tag_fetch(str(tmp_path))
+    assert (date, got) == ("2026-12-25", ids)
+    assert problem.startswith("could not save the tags: ")
+
+
 def test_tags_that_cannot_be_saved_are_still_used(served, ids, tmp_path):
     date, got, problem = tag_fetch(str(tmp_path / "missing" / "tags.json"))
     assert (date, got) == ("2026-12-25", ids)
@@ -165,8 +171,10 @@ def test_tags_that_cannot_be_saved_are_still_used(served, ids, tmp_path):
 
 
 @pytest.mark.parametrize("spoil", [
-    lambda d: json.dumps({**d, "spec": {}}), lambda d: "{", lambda d: "[]"],
-    ids=["other categories", "cut short", "not ours"])
+    lambda d: json.dumps({**d, "spec": {}}), lambda d: "{", lambda d: "[]",
+    lambda d: json.dumps({"spec": d["spec"], "ids": d["ids"]}),
+    lambda d: json.dumps({**d, "ids": {}})],
+    ids=["other categories", "cut short", "not ours", "no date", "no ids"])
 def test_a_cache_that_does_not_fit_is_replaced(served, ids, tmp_path, spoil):
     cache = tmp_path / "tags.json"
     tag_fetch(str(cache), now=0)

@@ -88,9 +88,11 @@ def _average(cmdr, ids, cache, rec_cache):
         if not deck:
             return "EDHREC did not send one for this commander"
         scry, nf = scry_fetch(list(deck), cache)
-    except (SystemExit, OSError, ValueError) as e:
-        # A reference column, so not even a damaged cache may stop the pass.
+    except SystemExit as e:
         return str(e)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        # A reference column, so not even a damaged cache may stop the pass.
+        return f"it could not be read ({e!r})"
     if nf:
         return f"Scryfall does not know {_names(nf)} in EDHREC's average deck"
     got = deck_categories(deck, scry, ids)["in"]

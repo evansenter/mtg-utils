@@ -271,7 +271,9 @@ def test_a_problem_with_the_tags_is_said_last(run):
     (lambda: None, "EDHREC did not send one"),
     (lambda: {"Not A Card": 1}, "Scryfall does not know Not A Card"),
     # An edhrec.json cut short once ended the whole plan.
-    (lambda: json.loads("{"), "Expecting property name"),
+    (lambda: json.loads("{"), "it could not be read (JSONDecodeError("),
+    (lambda: "x" in None, "it could not be read (TypeError("),
+    (lambda: [].items(), "it could not be read (AttributeError("),
 ])
 def test_no_average_deck_leaves_the_column_out(run, monkeypatch, average, why):
     import mtg_utils.report.deck_pass as dp

@@ -90,16 +90,16 @@ def deck_categories(entries, scry, ids):
 
 
 def category_changes(before, after):
-    """One row per category: counts, the cards that left and joined, and
-    `lost`, which is "none left", "halved" or None."""
+    """One row per category: counts, the cards it has fewer or more copies of,
+    and `lost`, which is "none left", "halved" or None."""
     rows = []
     for label, now in after["in"].items():
         was = before["in"][label]
         b, a = sum(was.values()), sum(now.values())
         rows.append({
             "label": label, "before": b, "after": a,
-            "out": sorted(n for n in was if n not in now),
-            "in": sorted(n for n in now if n not in was),
+            "out": sorted(n for n in was if now.get(n, 0) < was[n]),
+            "in": sorted(n for n in now if was.get(n, 0) < now[n]),
             "lost": ("none left" if b and not a
                      else "halved" if a < b and 2 * a <= b else None)})
     return rows
