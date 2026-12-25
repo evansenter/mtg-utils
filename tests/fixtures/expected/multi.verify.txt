@@ -2,6 +2,15 @@
 === VERIFY: ['Muldrotha, the Gravetide'] ===
   100 cards = 1 commander + 62 non-land + 37 lands  (3 MDFC land-backs)
   average non-land MV 2.50
+  curve (non-land)
+     0   1  #
+     1  14  ##############
+     2  22  ######################
+     3  17  #################
+     4   4  ####
+     5   0
+     6   1  #
+    7+   3  ###
   Game Changers (7, Scryfall game_changer): ['Ancient Tomb', 'Cyclonic Rift', 'Demonic Tutor', 'Fierce Guardianship', 'Rhystic Study', 'The One Ring', 'Vampiric Tutor']
   official bracket: 5, by card counts alone (8 Game Changers, 1 permanent fast mana; rules of 2026-12-14)
     CACHE IS OLDER THAN THESE RULES: Mana Drain corrected from the official list. Refetch with a new --cache.

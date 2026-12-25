@@ -18,7 +18,6 @@ from mtg_utils.report import (report_arena_wildcards, report_calibrate,
                               report_mana,
                               report_own, report_pass, report_primer,
                               report_roster,
-                              report_skeleton,
                               report_swap, report_variants, report_verify)
 from mtg_utils.sources import collection
 from mtg_utils.sources.edhrec import EDHREC_PAGES
@@ -33,6 +32,7 @@ REMOVED = {
     "fetch": "`verify`, `pass` and most others fill the Scryfall cache "
              "themselves",
     "selftest": "run `pytest`",
+    "skeleton": "`verify` shows the curve, `pass` counts what the cards do",
     "write": "use `pass deck.txt --swap=... --out new.txt`, with --arena for "
              "an Arena import",
 }
@@ -107,8 +107,7 @@ def main():
     ap.add_argument("cmd", type=_command,
                     choices=["verify", "mana", "variants", "combos", "own",
                              "moxfield", "audit", "roster", "diff",
-                             "calibrate", "ceiling", "floor", "skeleton",
-                             "primer", "pass"])
+                             "calibrate", "ceiling", "floor", "primer", "pass"])
     ap.add_argument("target", nargs="?", default=None,
                     help="decklist path, or deck id for `moxfield`")
     ap.add_argument("--cache", default="scry.json")
@@ -143,7 +142,13 @@ def main():
                     help="ManaBox CSV export read for ownership (own, roster, "
                          "ceiling, audit, pass); defaults to $MTG_COLLECTION")
     ap.add_argument("--rec-cache", default="edhrec.json",
-                    help="ceiling/floor: on-disk cache for EDHREC pages")
+                    help="ceiling/floor/pass: on-disk cache for EDHREC pages")
+    ap.add_argument("--tag-cache", default="tags.json",
+                    help="pass: on-disk cache of Scryfall's card tags, one "
+                         "download a month")
+    ap.add_argument("--categories", action="store_true",
+                    help="pass: name every card in each category, and the "
+                         "cards in none")
     ap.add_argument("--bar", type=float, default=None,
                     help=f"ceiling: inclusion %% above which a missing card is "
                          f"reported (default {CEILING_BAR:g}); floor: an "
@@ -230,7 +235,8 @@ def main():
         sys.exit(0 if report_pass(
             _pass_decks(ap, a), a.cache, a.fmt, size, a.bracket, a.sims,
             a.trials, a.seed, a.reps, a.jobs,
-            a.arena_cache if a.arena else None, a.turns) else 2)
+            a.arena_cache if a.arena else None, a.turns, a.rec_cache,
+            a.tag_cache, a.categories) else 2)
     if not a.target:
         ap.error(f"`{a.cmd}` needs a target")
 
@@ -288,8 +294,6 @@ def main():
         report_mana(cmdr, entries, scry, a.sims, a.trials, a.seed,
                     reps=a.reps, turns=a.turns, fmt=a.fmt, jobs=a.jobs,
                     extra_lines=extra_lines)
-    if a.cmd == "skeleton":
-        report_skeleton(cmdr, entries, scry)
     if a.cmd == "primer":
         if not a.primer:
             ap.error("`primer` needs --primer <path to the primer>")

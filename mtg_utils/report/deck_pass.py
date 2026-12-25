@@ -1,5 +1,6 @@
 """The full deck pass, a few lines per deck. NETWORK: Scryfall on a cache
-miss, Commander Spellbook every time, Arena printings with `--arena`."""
+miss, Commander Spellbook every time, Scryfall's tags once a month, EDHREC's
+average deck once a commander, Arena printings with `--arena`."""
 import contextlib
 import io
 import os
@@ -8,16 +9,19 @@ from concurrent.futures import ThreadPoolExecutor
 from mtg_utils.analysis import (analyse_mana, buy_list, commander_lines,
                                 compare_swap, verify)
 from mtg_utils.castability import PLAYSIM_TURNS
+from mtg_utils.categories import category_changes, deck_categories
 from mtg_utils.deck_pass import combo_changes, pass_failures, same_deck
 from mtg_utils.decklist import (apply_swaps, flat, read_decklist,
                                 repeatable_adds, write_arena_deck, write_deck)
-from mtg_utils.formats import deck_size
+from mtg_utils.formats import DEFAULT_FORMAT, deck_size
 from mtg_utils.report.deck import bracket_line
 from mtg_utils.report.mana import _swap_row
 from mtg_utils.sources.arena import arena_printings
 from mtg_utils.sources.collection import load_collection
+from mtg_utils.sources.edhrec import edhrec_average
 from mtg_utils.sources.scryfall import scry_fetch
 from mtg_utils.sources.spellbook import spellbook
+from mtg_utils.sources.tags import tag_fetch
 
 NAMES_SHOWN = 5
 
@@ -77,6 +81,53 @@ def _combo_check(asked, swaps):
             + [f"combo lost: {x}" for x in c["lost"]])
 
 
+def _average(cmdr, ids, cache, rec_cache):
+    """{label: count} in EDHREC's average deck, or a reason there is none."""
+    try:
+        deck = edhrec_average(cmdr, rec_cache)
+        if not deck:
+            return "EDHREC has no average deck for this commander"
+        scry, nf = scry_fetch(list(deck), cache)
+    except SystemExit as e:
+        return str(e)
+    if nf:
+        return f"Scryfall does not know {_names(nf)} in EDHREC's average deck"
+    got = deck_categories(deck, scry, ids)["in"]
+    return {label: sum(cards.values()) for label, cards in got.items()}
+
+
+def _categories(entries, after, scry, swaps, tags, average, show):
+    """What the cards do, before and after. Returns the losses, as lines."""
+    date, ids = tags
+    now = deck_categories(after, scry, ids)
+    rows = category_changes(deck_categories(entries, scry, ids), now)
+    avg = average if isinstance(average, dict) else None
+    print(f"  {f'categories (Scryfall tags of {date})':44s} "
+          + ("before  after" if swaps else "        cards")
+          + ("  average deck" if avg else ""))
+    losses = []
+    for r in rows:
+        print(f"    {r['label']:42s} "
+              + (f"{r['before']:6d}" if swaps else " " * 6)
+              + f"  {r['after']:5d}"
+              + (f"  {avg[r['label']]:12d}" if avg else "")
+              + (f"   {r['lost'].upper()}" if r["lost"] else ""))
+        for side in ("out", "in"):
+            if r[side]:
+                print(f"      {side}: {', '.join(r[side])}")
+        if show and now["in"][r["label"]]:
+            print(f"      cards: {', '.join(sorted(now['in'][r['label']]))}")
+        if r["lost"]:
+            losses.append(f"{r['label']}: {r['lost']}, {r['before']} -> "
+                          f"{r['after']}, out: {', '.join(r['out'])}")
+    if show and now["none"]:
+        print(f"    in none of these: {', '.join(now['none'])}")
+    print("    A card can count in several. Lands and the commander are left out."
+          + (f"\n    No average deck: {average}." if isinstance(average, str)
+             else ""))
+    return losses
+
+
 def _write(out, cmdr, before, after, size, fmt, arena_cache):
     """Write `after` to `out` and read it back, or raise SystemExit.
 
@@ -108,8 +159,9 @@ def _write(out, cmdr, before, after, size, fmt, arena_cache):
 
 
 def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
-         arena_cache):
-    """(failures, warnings) for one deck, printing its figures on the way."""
+         arena_cache, tags, rec_cache, show, losses):
+    """(failures, warnings) for one deck, printing its figures on the way.
+    Adds the categories the swaps emptied or halved to `losses`."""
     try:
         cmdr, entries = read_decklist(path)
     except (OSError, UnicodeDecodeError) as e:
@@ -138,12 +190,19 @@ def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
         return failures, warnings
     print(f"  {v['total']} cards, legal, colours and copies ok")
     # Spellbook takes about a second an answer, as long as the simulation, so
-    # it is asked about both lists while that runs.
-    with ThreadPoolExecutor(2) as ex:
+    # it is asked about both lists while that runs, and EDHREC with it.
+    with ThreadPoolExecutor(3) as ex:
+        # EDHREC only has Commander decks.
+        average = (ex.submit(_average, cmdr, tags[1], cache, rec_cache)
+                   if tags and (fmt or DEFAULT_FORMAT) == DEFAULT_FORMAT
+                   else None)
         asked = [ex.submit(spellbook, cmdr, deck, scry)
                  for deck in ([after, entries] if swaps else [after])]
         warnings += _mana(cmdr, entries, after, scry, swaps, budget)
         warnings += _combo_check(asked, swaps)
+        if tags:
+            losses += _categories(entries, after, scry, swaps, tags,
+                                  average and average.result(), show)
     if owned is not None:
         buy = buy_list(cmdr, after, scry, owned)
         cards = [c for b in buy["buckets"].values() for c in b]
@@ -164,12 +223,16 @@ def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
 
 def report_pass(decks, cache=None, fmt=None, size=None, bracket=None,
                 sims=8000, trials=20000, seed=17, reps=3, jobs=1,
-                arena_cache=None, turns=PLAYSIM_TURNS):
+                arena_cache=None, turns=PLAYSIM_TURNS, rec_cache=None,
+                tag_cache=None, show_categories=False):
     """Check each (path, swaps, out path or None). True when all of them pass.
 
     Only a broken rule fails a deck; everything else is a warning. A deck that
     fails writes nothing and the rest still run. `arena_cache` writes Arena
     imports instead of decklists.
+
+    A category the swaps emptied or halved is repeated at the very end, because
+    warnings further up got read past.
     """
     size = deck_size(fmt) if size is None else size
     budget = dict(sims=sims, trials=trials, seed=seed, reps=reps, jobs=jobs,
@@ -180,13 +243,21 @@ def report_pass(decks, cache=None, fmt=None, size=None, bracket=None,
         owned = None
         print("\nWARNING: no collection export, so ownership is not checked "
               "(--collection PATH)")
-    failed = []
+    no_tags = None
+    try:
+        tags = tag_fetch(tag_cache)
+    except SystemExit as e:
+        tags, no_tags = None, f"categories not counted: {e}"
+    failed, lost = [], []
     for path, swaps, out in decks:
         print(f"\n=== {path} ===", flush=True)
         for cut, add in swaps:
             print(f"  cut {cut}  ->  add {add}")
+        losses = []
         failures, warnings = _one(path, swaps, out, cache, owned, budget, fmt,
-                                  size, bracket, arena_cache)
+                                  size, bracket, arena_cache, tags, rec_cache,
+                                  show_categories, losses)
+        lost += [f"{path}: {x}" for x in losses]
         for w in warnings:
             print(f"  WARN  {w}")
         for f in failures:
@@ -198,4 +269,6 @@ def report_pass(decks, cache=None, fmt=None, size=None, bracket=None,
             failed.append(path)
     print(f"\n{len(decks) - len(failed)} of {len(decks)} passed"
           + (f"; failed: {', '.join(failed)}" if failed else ""))
+    for line in ([no_tags] if no_tags else []) + lost:
+        print(f"WARNING: {line}")
     return not failed
