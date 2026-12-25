@@ -102,9 +102,10 @@ def write_deck(cmdr, entries, out_path, expect_adds=(), expect_cuts=(),
     return total
 
 
-# Scryfall set code -> the one Arena imports, where they differ. Scryfall's own
-# /sets records carry it as `arena_code`; on 2026-12-24 every other set where
-# the two differed was a paper or Magic Online one Arena never had.
+# Scryfall set code -> the one Arena imports. Only Dominaria is confirmed, by a
+# failed import. Scryfall's /sets gives a different `arena_code` for nine more
+# sets with cards on Arena (`pls`, `nem`, `exo`...), and nobody has tested
+# which code Arena takes for those: #55.
 ARENA_SET_CODE = {"dom": "dar"}
 
 
