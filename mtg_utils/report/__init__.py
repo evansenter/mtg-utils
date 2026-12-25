@@ -7,6 +7,7 @@ Split from a single module by the QUESTION each printer answers:
               floor
     own.py    ownership -- own, contention, ceiling
     live.py   the live Moxfield account -- diff, calibrate
+    deck_pass.py   the full pass over one deck or a plan of them
 
 Every public name is re-exported here, so `from mtg_utils.report import
 report_mana` keeps working and no caller needs to know which file a printer
@@ -27,10 +28,11 @@ from mtg_utils.report.deck import (report_combos, report_floor, report_primer,
                                    report_verify)
 from mtg_utils.report.own import (report_arena_wildcards, report_ceiling,
                                   report_contention, report_own)
+from mtg_utils.report.deck_pass import report_pass
 from mtg_utils.report.live import report_calibrate, report_diff
 
 __all__ = ["report_arena_wildcards", "report_calibrate",
            "report_ceiling", "report_combos",
            "report_contention", "report_diff", "report_floor", "report_mana",
-           "report_own", "report_primer", "report_roster", "report_skeleton",
+           "report_own", "report_pass", "report_primer", "report_roster", "report_skeleton",
            "report_swap", "report_variants", "report_verify"]

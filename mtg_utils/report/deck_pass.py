@@ -1,0 +1,179 @@
+"""The full deck pass, a few lines per deck. NETWORK: Scryfall on a cache
+miss, Commander Spellbook every time, Arena printings with `--arena`."""
+import contextlib
+import io
+import os
+
+from mtg_utils.analysis import (analyse_mana, buy_list, commander_lines,
+                                compare_swap, verify)
+from mtg_utils.deck_pass import (combo_changes, decision_lines, pass_failures,
+                                 same_deck, too_many_copies)
+from mtg_utils.decklist import (apply_swaps, flat, read_decklist,
+                                write_arena_deck, write_deck)
+from mtg_utils.formats import deck_size
+from mtg_utils.report.mana import _swap_row
+from mtg_utils.sources.arena import arena_printings
+from mtg_utils.sources.collection import load_collection
+from mtg_utils.sources.scryfall import scry_fetch
+from mtg_utils.sources.spellbook import spellbook
+
+NAMES_SHOWN = 5
+
+
+def _names(names):
+    more = len(names) - NAMES_SHOWN
+    return ", ".join(names[:NAMES_SHOWN]) + (f" and {more} more" if more > 0
+                                             else "")
+
+
+def _mana(cmdr, entries, after, scry, swaps, budget):
+    """The commander's own lines, and every line the swaps clearly moved."""
+    labels = [l[0] for l in commander_lines(cmdr, scry)]
+    if not swaps:
+        sim = analyse_mana(cmdr, after, scry, **budget)["sim"]
+        for label in labels:
+            if label in sim["play"]["lines"]:
+                play, draw = (sim[s]["lines"][label][0] for s in ("play", "draw"))
+                print(f"  {label + ' (play sim)':44s} {play:6.1f}% on the play, "
+                      f"{draw:.1f}% on the draw")
+        return []
+    c = compare_swap(cmdr, entries, scry, swaps, **budget)
+    # The label carries the side, and the two models never share a row.
+    own = {f"{l} (on {s})" for l in labels for s in ("play", "draw")}
+    rows = ([("play sim", r) for r in c["play"]]
+            + [("sources model", r) for r in c["sources"]])
+    for model, r in rows:
+        if r["label"] in own or r["beyond_noise"]:
+            print(f"{_swap_row(r)}   {model}")
+    moved = sum(r["beyond_noise"] for _m, r in rows)
+    if not moved:
+        return []
+    return [f"mana: {moved} of {len(rows)} lines moved beyond noise "
+            f"(about 1 in 20 does by chance)"]
+
+
+def _combo_check(cmdr, entries, after, scry, swaps):
+    try:
+        now = spellbook(cmdr, after, scry)
+        was = spellbook(cmdr, entries, scry) if swaps else now
+    except SystemExit:
+        return ["combos not checked: Commander Spellbook did not answer"]
+    c = combo_changes(was, now)
+    print(f"  {'combos in the deck':44s} "
+          + (f"{c['before']} -> {c['after']}" if swaps else f"{c['after']}"))
+    return ([f"combo gained: {x}" for x in c["gained"]]
+            + [f"combo lost: {x}" for x in c["lost"]])
+
+
+def _write(path, out, cmdr, before, after, size, fmt, arena_cache):
+    """Write `after` to `out` and read it back, or raise SystemExit.
+
+    Built beside `out` and moved over it once it has read back, so a deck that
+    fails leaves no half-checked file. The writers' own banner is swallowed:
+    this report says the same thing in one line.
+    """
+    tmp = out + ".part"
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            if arena_cache:
+                prints, missing = arena_printings(flat(cmdr, after), fmt,
+                                                  arena_cache)
+                if missing:
+                    raise SystemExit("no importable Arena printing: "
+                                     + ", ".join(missing))
+                write_arena_deck(cmdr, after, tmp, prints,
+                                 list(after - before), size=size, fmt=fmt)
+            else:
+                write_deck(cmdr, after, tmp, size=size, fmt=fmt)
+                notes = decision_lines(path)
+                if notes:
+                    with open(tmp, "a", encoding="utf-8") as f:
+                        f.write("\n" + "\n".join(notes) + "\n")
+                if (not same_deck(cmdr, after, *read_decklist(tmp))
+                        or decision_lines(tmp) != notes):
+                    raise SystemExit("the file does not read back as the deck")
+        os.replace(tmp, out)
+    except (AssertionError, OSError) as e:
+        raise SystemExit(f"could not write {out}: {e}")
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
+         arena_cache):
+    """(failures, warnings) for one deck, printing its figures on the way."""
+    cmdr, entries = read_decklist(path)
+    if not cmdr:
+        return ["no commander line"], []
+    try:
+        after = apply_swaps(cmdr, entries, swaps)
+    except SystemExit as e:
+        return [str(e).removeprefix("--swap: ")], []
+    scry, _nf = scry_fetch(flat(cmdr, entries) + list(after), cache)
+    v = verify(cmdr, after, scry, fmt)
+    failures = pass_failures(v, too_many_copies(cmdr, after, scry), size, fmt,
+                             bracket)
+    warnings = []
+    if v["stale_game_changers"]:
+        warnings.append(f"the Scryfall cache has old Game Changer flags: "
+                        f"{', '.join(v['stale_game_changers'])}")
+    if failures:
+        return failures, warnings
+    print(f"  {v['total']} cards, legal, colours and copies ok")
+    warnings += _mana(cmdr, entries, after, scry, swaps, budget)
+    warnings += _combo_check(cmdr, entries, after, scry, swaps)
+    if owned is not None:
+        buy = buy_list(cmdr, after, scry, owned)
+        cards = [c for b in buy["buckets"].values() for c in b]
+        if cards:
+            unpriced = sum(not p for _n, p, _r in cards)
+            warnings.append(
+                f"not owned: {len(cards)}, ${buy['total_usd']:,.2f}"
+                + (f" plus {unpriced} with no price" if unpriced else "")
+                + f": {_names(sorted(n for n, _p, _r in cards))}")
+    if out:
+        try:
+            _write(path, out, cmdr, entries, after, size, fmt, arena_cache)
+        except SystemExit as e:
+            return [str(e)], warnings
+        print(f"  wrote {out}, read back ok")
+    return [], warnings
+
+
+def report_pass(decks, cache=None, fmt=None, size=None, bracket=None,
+                sims=8000, trials=20000, seed=17, reps=3, jobs=1,
+                arena_cache=None):
+    """Check each (path, swaps, out path or None). True when all of them pass.
+
+    Only a broken rule fails a deck; everything else is a warning. A deck that
+    fails writes nothing and the rest still run. `arena_cache` writes Arena
+    imports instead of decklists.
+    """
+    size = deck_size(fmt) if size is None else size
+    budget = dict(sims=sims, trials=trials, seed=seed, reps=reps, jobs=jobs)
+    try:
+        owned = load_collection()
+    except SystemExit:
+        owned = None
+        print("\nWARNING: no collection export, so ownership is not checked "
+              "(--collection PATH)")
+    failed = []
+    for path, swaps, out in decks:
+        print(f"\n=== {path} ===", flush=True)
+        for cut, add in swaps:
+            print(f"  cut {cut}  ->  add {add}")
+        failures, warnings = _one(path, swaps, out, cache, owned, budget, fmt,
+                                  size, bracket, arena_cache)
+        for w in warnings:
+            print(f"  WARN  {w}")
+        for f in failures:
+            print(f"  FAIL  {f}")
+        if failures and out:
+            print(f"  {out} not written")
+        print(f"  {'FAILED' if failures else 'PASSED'}", flush=True)
+        if failures:
+            failed.append(path)
+    print(f"\n{len(decks) - len(failed)} of {len(decks)} passed"
+          + (f"; failed: {', '.join(failed)}" if failed else ""))
+    return not failed

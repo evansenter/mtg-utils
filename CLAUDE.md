@@ -105,8 +105,8 @@ there is no `historicbrawl` key at all, and a guessed key reads as "every card
 is illegal" rather than as a mistake. Commander Spellbook spells the same
 formats differently again, so each entry carries a second key for it.
 
-`ceiling`, `floor`, `calibrate`, `combos`, `contention`, `diff`, `moxfield`
-and `write --arena` are the network subcommands; `roster` and `primer` also go
+`ceiling`, `floor`, `calibrate`, `combos`, `contention`, `diff`, `moxfield`,
+`pass` and `write --arena` are the network subcommands; `roster` and `primer` also go
 out on a Scryfall cache miss. Everything else runs off the Scryfall cache.
 
 `argparse` reads a leading-minus value as a flag, so sweeps need `=`:
@@ -165,7 +165,7 @@ inside a printer.
 
 **Fetching is not computing.** Printers are the I/O boundary and several of
 them call out: `report_roster`, `report_own`, `report_contention`, `report_combos`,
-`report_diff`, `report_ceiling`, `report_floor` and `report_calibrate` all fetch;
+`report_diff`, `report_ceiling`, `report_floor`, `report_calibrate` and `report_pass` all fetch;
 so does `write --arena`, through `arena_printings` in the CLI rather than in a
 printer.
 That is by design and is not the thing the split protects — what must stay below
@@ -274,6 +274,7 @@ bytes are snapshotted.
 | `report/deck.py` | `verify`, `skeleton`, `roster`, `combos`, `primer`, `floor` — what is in the 100 |
 | `report/own.py` | `own`, `arena_wildcards`, `contention`, `ceiling` — ownership and acquisition |
 | `report/live.py` | `diff`, `calibrate` — the live Moxfield account |
+| `report/deck_pass.py` | `pass` — every check on one deck or a plan; what fails it is decided in `deck_pass.py` |
 
 `report/__init__.py` re-exports every printer, so `from mtg_utils.report
 import report_mana` does not depend on which file it was filed under. A new
@@ -289,7 +290,8 @@ live with their consumer rather than in a shared constants module.
 do not change or disappear — anything already in use keeps working. Adding a
 subcommand or a flag is fine and has happened (`ceiling`; `--reps`, `--seed`,
 `--swap`, `--rec-cache`, `--cedh`, `--bar`, `--format`, `--size`, `--colours`,
-`--turns`, `--arena`, `--arena-cache`, `--lines`, `--bracket`, `--page`), and costs one `--help`
+`--turns`, `--arena`, `--arena-cache`, `--lines`, `--bracket`, `--page`,
+`--plan`, `--out-dir`), and costs one `--help`
 snapshot. Renaming or removing one is not.
 
 A flag that changes DEFAULT behaviour is a different thing from a flag that

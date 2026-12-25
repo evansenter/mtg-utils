@@ -9,7 +9,8 @@ usage: mana_model.py [-h] [--cache CACHE] [--sims SIMS] [--trials TRIALS]
                      [--arena] [--turns TURNS] [--lines LINES]
                      [--colours COLOURS] [--size SIZE] [--bracket {1,2,3,4,5}]
                      [--page {exhibition,core,upgraded,optimized,cedh}]
-                     {fetch,verify,mana,variants,combos,own,contention,moxfield,write,audit,roster,diff,selftest,calibrate,ceiling,floor,skeleton,primer}
+                     [--plan PLAN] [--out-dir OUT_DIR]
+                     {fetch,verify,mana,variants,combos,own,contention,moxfield,write,audit,roster,diff,selftest,calibrate,ceiling,floor,skeleton,primer,pass}
                      [target]
 
 mana_model.py — manabase and deck checks for Commander (and Brawl) decks.
@@ -33,8 +34,8 @@ land count, not about castability.
 Offline once `fetch` has built the Scryfall cache: verify, mana, variants,
 skeleton, own, write. roster and primer go to Scryfall on a cache miss, and
 write --arena to Scryfall per card. ceiling, floor, combos, contention,
-moxfield, diff, calibrate and audit (which runs combos) reach the network
-every time. Ownership reads a ManaBox CSV export: --collection.
+moxfield, diff, calibrate, and audit and pass (which run combos) reach the
+network every time. Ownership reads a ManaBox CSV export: --collection.
 
 Subcommands
 -----------
@@ -59,6 +60,9 @@ Subcommands
               Arena import block with each printing resolved
   diff        card-multiset diff of a local list against the LIVE Moxfield deck
   primer      check every [[Card]] link in a primer against the decklist
+  pass        the whole check on one deck or a plan of several: applies the
+              swaps, compares before and after, writes the new list, and
+              exits 2 when a deck breaks a rule
   audit       verify + mana + roster + combos + own  (full pass, no variants)
   selftest    run the offline test suite (needs pytest and the repository)
   calibrate   re-measure every live deck into one table (never store the rows)
@@ -74,7 +78,7 @@ Moxfield and Commander Spellbook in full "A // B", and Arena imports want the
 front face -- so every comparison reduces both sides. See cards.front_name.
 
 positional arguments:
-  {fetch,verify,mana,variants,combos,own,contention,moxfield,write,audit,roster,diff,selftest,calibrate,ceiling,floor,skeleton,primer}
+  {fetch,verify,mana,variants,combos,own,contention,moxfield,write,audit,roster,diff,selftest,calibrate,ceiling,floor,skeleton,primer,pass}
   target                decklist path, or deck id for `moxfield`; unused by
                         `selftest`
 
@@ -122,8 +126,8 @@ options:
                         ceiling/floor: order the reported rows; the bar stays
                         on inclusion either way
   --primer PRIMER       primer: path to the primer markdown to check
-  --swap SWAP           variants: measure named swaps, 'Cut->Add,Cut2->Add2'
-                        (use ';' between pairs if a name contains a comma)
+  --swap SWAP           variants/pass: named swaps, 'Cut->Add,Cut2->Add2' (use
+                        ';' between pairs if a name contains a comma)
   --format {brawl,commander,standardbrawl}
                         deck format: sets the expected deck size, the legality
                         key checked, and the table size the play/draw framing
@@ -141,9 +145,12 @@ options:
   --size SIZE           verify/write: expected total cards including
                         commanders; defaults to the --format's size
   --bracket {1,2,3,4,5}
-                        verify: the official bracket this deck is meant for;
-                        exits 2 when its Game Changers rule that out or a card
-                        is not found
+                        verify/pass: the official bracket this deck is meant
+                        for; exits 2 when its Game Changers rule that out or a
+                        card is not found
   --page {exhibition,core,upgraded,optimized,cedh}
                         ceiling/floor: read EDHREC's page for one bracket, by
                         EDHREC's own label, instead of all decks
+  --plan PLAN           pass: a file of decks and their swaps, '[deck.txt]'
+                        lines each followed by 'Cut -> Add' lines
+  --out-dir OUT_DIR     pass: write each deck here under its own file name
