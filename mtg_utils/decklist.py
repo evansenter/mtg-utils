@@ -2,7 +2,7 @@
 import re
 from collections import Counter
 
-from mtg_utils.cards import BASIC_TYPE_COLOUR, front_name
+from mtg_utils.cards import BASIC_TYPE_COLOUR, copy_limit, front_name
 from mtg_utils.formats import spec as format_spec
 
 # ============================================================ decklist IO
@@ -257,7 +257,7 @@ BASIC_NAMES = frozenset(
     for prefix in ("", "snow-covered "))
 
 
-def apply_swaps(cmdr, entries, swaps):
+def apply_swaps(cmdr, entries, swaps, repeatable=()):
     """Apply cut->add pairs to `entries`, returning a NEW Counter.
 
     The same contract write_deck asserts after the fact, enforced up front:
@@ -269,9 +269,11 @@ def apply_swaps(cmdr, entries, swaps):
     exists to give, so it must not also be its failure mode.
 
     Matching is by front face and case-insensitive; the deck's own spelling
-    is preserved.
+    is preserved. `repeatable` names the added cards a deck may hold more than
+    one of, such as Rat Colony; see `repeatable_adds`.
     """
     out = Counter(entries)
+    many = BASIC_NAMES | {_key(n) for n in repeatable}
     by_lower = {_key(n): n for n in out}
     cmdr_lower = {_key(c): c for c in as_cmdrs(cmdr)}
     for cut, add in swaps:
@@ -286,7 +288,7 @@ def apply_swaps(cmdr, entries, swaps):
         if cl not in by_lower:
             raise SystemExit(
                 f"--swap: cannot cut {cut!r} -- it is not in the deck.")
-        if al in by_lower and al not in BASIC_NAMES:
+        if al in by_lower and al not in many:
             raise SystemExit(
                 f"--swap: cannot add {add!r} -- the deck already has it, and "
                 f"Commander is singleton.")
@@ -299,6 +301,12 @@ def apply_swaps(cmdr, entries, swaps):
     before, after = sum(entries.values()), sum(out.values())
     assert before == after, f"swap changed the deck size: {before} -> {after}"
     return out
+
+
+def repeatable_adds(swaps, scry):
+    """The added cards whose own text allows more than one copy."""
+    return [add for _cut, add in swaps
+            if scry.get(add.lower()) and copy_limit(scry[add.lower()]) != 1]
 
 
 def by_front_face(names):

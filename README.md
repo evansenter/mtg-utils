@@ -246,6 +246,7 @@ five points; `KNOWN_ISSUES.md` #13 records them instead.
 | `moxfield` | Fetch a live deck into decklist format |
 | `write` | Write the final 100 and assert it back |
 | `diff` | Card-multiset diff of a local list against the live Moxfield deck |
+| `pass` | One deck or a plan of several: swap, compare, check, write. Exits 2 if a deck breaks a rule |
 | `audit` | verify + mana + roster + combos + own |
 | `ceiling` | EDHREC (or `--cedh` edhtop16) inclusion: what is above the bar and missing, with ownership and price |
 | `floor` | The inverse: what is **in** the list and below the bar, so a cut has a number beside it |
@@ -302,6 +303,35 @@ are what a skeleton really budgets, and they are not inferrable without a
 heuristic this repo would have to invent, so they are absent and said to be
 absent. The one functional count is measured: accelerants come from the same
 gate the mana models use.
+
+### `pass` — the whole check in one command
+
+```
+python3 mana_model.py pass deck.txt --swap="Negate->Spore Frog" --out new.txt
+python3 mana_model.py pass --plan plan.txt --out-dir new/
+```
+
+It applies the swaps, compares mana and combos before and after, lists what you
+don't own, writes the new list and reads it back. Without `--out` or
+`--out-dir` it only checks. A plan holds several decks and their swaps, with
+paths relative to the plan:
+
+```
+# plan.txt
+[muldrotha.txt]
+Negate -> Spore Frog
+
+[magda.txt]
+```
+
+Only a broken rule fails a deck: the wrong size, too many copies of a card, an
+illegal, off-colour or unknown card, a swap that can't be applied, a file that
+doesn't read back, or a deck over `--bracket`. Mana, combos and ownership are
+warnings. A failing deck writes nothing, the others still run, and the exit
+code is 2. Your original lists are never overwritten, and `# CUT:`, `# TRAP:`
+and `# DEFER:` notes carry over (not into an `--arena` import).
+
+`--bracket` and `--format` apply to every deck in a plan.
 
 ### `verify --bracket` — does the list fit its bracket
 

@@ -108,6 +108,25 @@ def front(card, key, default=None):
     return fs[0].get(key, default) if fs else default
 
 
+# "A deck can have any number of cards named Rat Colony." / "... up to seven
+# cards named Seven Dwarves." The two wordings on Scryfall, 2026-12-25.
+COPY_RULE = re.compile(
+    r"a deck can have (?:any number of|up to (\w+)) cards named")
+_NUMBERS = {w: i for i, w in enumerate(
+    "two three four five six seven eight nine ten eleven twelve".split(), 2)}
+
+
+def copy_limit(card):
+    """How many copies one deck may hold, None for no limit."""
+    if "Basic" in (front(card, "type_line") or ""):
+        return None
+    for f in faces(card):
+        m = COPY_RULE.search((f.get("oracle_text") or "").lower())
+        if m:
+            return _NUMBERS.get(m.group(1), 1) if m.group(1) else None
+    return 1
+
+
 def is_front_land(card):
     return "Land" in card["type_line"].split("//")[0]
 

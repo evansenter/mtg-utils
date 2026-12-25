@@ -7,6 +7,7 @@ import time
 from mtg_utils import __doc__ as _BANNER
 from mtg_utils.analysis import named_lines
 from mtg_utils.castability import PLAYSIM_MAX_TURNS, PLAYSIM_TURNS
+from mtg_utils.deck_pass import parse_plan
 from mtg_utils.decklist import (flat, parse_swaps, read_decklist,
                                 split_names, write_arena_deck, write_deck)
 from mtg_utils.formats import DEFAULT_FORMAT, FORMATS, deck_size
@@ -15,7 +16,8 @@ from mtg_utils.report import (report_arena_wildcards, report_calibrate,
                               report_combos, report_contention,
                               report_ceiling, report_diff, report_floor,
                               report_mana,
-                              report_own, report_primer, report_roster,
+                              report_own, report_pass, report_primer,
+                              report_roster,
                               report_skeleton,
                               report_swap, report_variants, report_verify)
 from mtg_utils.sources import collection
@@ -66,13 +68,55 @@ def run():
         sys.exit(1)
 
 
+def _pass_decks(ap, a):
+    """[(deck, swaps, out path or None)] for `pass`, checked before any runs.
+
+    A clash found halfway through a batch would leave some decks written.
+    """
+    if bool(a.plan) == bool(a.target):
+        ap.error("`pass` needs a decklist or --plan, and not both")
+    if a.plan and (a.swap or a.out):
+        ap.error("--plan holds the swaps, and --out names one file; use "
+                 "--out-dir with it")
+    if a.out and a.out_dir:
+        ap.error("use --out or --out-dir, not both")
+    if a.arena and not (a.out or a.out_dir):
+        ap.error("--arena chooses what `pass` writes; add --out or --out-dir")
+    for path in filter(None, (a.plan, a.target)):
+        if not os.path.isfile(path):
+            ap.error(f"no file at {path}")
+    decks = parse_plan(a.plan) if a.plan else [(a.target, parse_swaps(a.swap))]
+    if a.out_dir:
+        outs = [os.path.join(a.out_dir, os.path.basename(p)) for p, _s in decks]
+    else:
+        outs = [a.out]
+        if a.plan:
+            outs = [None] * len(decks)
+    # Lowered: a Mac's file system keeps A.txt and a.txt in one file.
+    def same(path):
+        return os.path.realpath(path).lower()
+    taken = {same(p): p for p in [a.plan, *(p for p, _s in decks)] if p}
+    for out in filter(None, outs):
+        if same(out) in taken:
+            ap.error(f"{out} would overwrite {taken[same(out)]}")
+        taken[same(out)] = f"the file for another deck, {out}"
+        if not a.out_dir and not os.path.isdir(os.path.dirname(out) or "."):
+            ap.error(f"no folder at {os.path.dirname(out)}")
+    if a.out_dir:
+        try:
+            os.makedirs(a.out_dir, exist_ok=True)
+        except OSError as e:
+            ap.error(f"cannot create {a.out_dir}: {e}")
+    return [(p, s, o) for (p, s), o in zip(decks, outs)]
+
+
 def main():
     ap = argparse.ArgumentParser(description=_BANNER,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["fetch", "verify", "mana", "variants", "combos",
                                     "own", "contention", "moxfield", "write", "audit",
                                     "roster", "diff", "selftest", "calibrate", "ceiling",
-                                    "floor", "skeleton", "primer"])
+                                    "floor", "skeleton", "primer", "pass"])
     ap.add_argument("target", nargs="?", default=None,
                     help="decklist path, or deck id for `moxfield`; unused by `selftest`")
     ap.add_argument("--cache", default="scry.json")
@@ -110,11 +154,11 @@ def main():
                          "separator rule as --adds, and note that a mis-split "
                          "cut PASSES vacuously, so use ';' when in doubt")
     ap.add_argument("--arena-cache", default="arena.json",
-                    help="write --arena: on-disk cache of Arena printings, "
+                    help="write/pass --arena: on-disk cache of Arena printings, "
                          "one Scryfall search per card on a miss")
     ap.add_argument("--collection", default=None,
                     help="ManaBox CSV export read for ownership (own, roster, "
-                         "ceiling, contention, audit); defaults to "
+                         "ceiling, contention, audit, pass); defaults to "
                          "$MTG_COLLECTION")
     ap.add_argument("--rec-cache", default="edhrec.json",
                     help="ceiling/floor: on-disk cache for EDHREC / edhtop16 pages")
@@ -136,7 +180,7 @@ def main():
     ap.add_argument("--primer", default=None,
                     help="primer: path to the primer markdown to check")
     ap.add_argument("--swap", default="",
-                    help="variants: measure named swaps, 'Cut->Add,Cut2->Add2' "
+                    help="variants/pass: named swaps, 'Cut->Add,Cut2->Add2' "
                          "(use ';' between pairs if a name contains a comma)")
     # The format is what the 100-card assumption used to be, said out loud:
     # deck size, which Scryfall legality key to read, and how many players are
@@ -149,9 +193,9 @@ def main():
                          "play/draw framing assumes")
     ap.add_argument("--arena", action="store_true",
                     help="own: report wildcard cost by rarity instead of a "
-                         "paper buy list; write: emit an Arena import block")
+                         "paper buy list; write/pass: emit an Arena import block")
     ap.add_argument("--turns", type=int, default=PLAYSIM_TURNS,
-                    help=f"mana: how far the play simulation runs "
+                    help=f"mana/pass: how far the play simulation runs "
                          f"(default {PLAYSIM_TURNS}, at most "
                          f"{PLAYSIM_MAX_TURNS}); a line landing later is not "
                          f"measured")
@@ -169,15 +213,20 @@ def main():
                          "commander's whole identity, e.g. --colours BRG; "
                          "narrows only, never widens")
     ap.add_argument("--size", type=int, default=None,
-                    help="verify/write: expected total cards including "
+                    help="verify/write/pass: expected total cards including "
                          "commanders; defaults to the --format's size")
     ap.add_argument("--bracket", type=int, choices=[1, 2, 3, 4, 5], default=None,
-                    help="verify: the official bracket this deck is meant "
+                    help="verify/pass: the official bracket this deck is meant "
                          "for; exits 2 when its Game Changers rule that out "
                          "or a card is not found")
     ap.add_argument("--page", choices=EDHREC_PAGES, default=None,
                     help="ceiling/floor: read EDHREC's page for one bracket, "
                          "by EDHREC's own label, instead of all decks")
+    ap.add_argument("--plan", default=None,
+                    help="pass: a file of decks and their swaps, '[deck.txt]' "
+                         "lines each followed by 'Cut -> Add' lines")
+    ap.add_argument("--out-dir", default=None,
+                    help="pass: write each deck here under its own file name")
     a = ap.parse_args()
     if a.bracket and a.fmt != "commander":
         ap.error("--bracket is a Commander rule; drop it or the --format")
@@ -201,6 +250,11 @@ def main():
         report_calibrate([x for x in a.decks.split(",") if x],
                          a.cache, a.sims, a.trials, user=a.target, fmt=a.fmt)
         return
+    if a.cmd == "pass":
+        sys.exit(0 if report_pass(
+            _pass_decks(ap, a), a.cache, a.fmt, size, a.bracket, a.sims,
+            a.trials, a.seed, a.reps, a.jobs,
+            a.arena_cache if a.arena else None, a.turns) else 2)
     if not a.target:
         ap.error(f"`{a.cmd}` needs a target")
 

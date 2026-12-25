@@ -20,8 +20,8 @@ land count, not about castability.
 Offline once `fetch` has built the Scryfall cache: verify, mana, variants,
 skeleton, own, write. roster and primer go to Scryfall on a cache miss, and
 write --arena to Scryfall per card. ceiling, floor, combos, contention,
-moxfield, diff, calibrate and audit (which runs combos) reach the network
-every time. Ownership reads a ManaBox CSV export: --collection.
+moxfield, diff, calibrate, and audit and pass (which run combos) reach the
+network every time. Ownership reads a ManaBox CSV export: --collection.
 
 Subcommands
 -----------
@@ -46,6 +46,9 @@ Subcommands
               Arena import block with each printing resolved
   diff        card-multiset diff of a local list against the LIVE Moxfield deck
   primer      check every [[Card]] link in a primer against the decklist
+  pass        the whole check on one deck or a plan of several: applies the
+              swaps, compares before and after, writes the new list, and
+              exits 2 when a deck breaks a rule
   audit       verify + mana + roster + combos + own  (full pass, no variants)
   selftest    run the offline test suite (needs pytest and the repository)
   calibrate   re-measure every live deck into one table (never store the rows)
@@ -69,7 +72,7 @@ front face -- so every comparison reduces both sides. See cards.front_name.
 
 from mtg_utils.brackets import (FAST_MANA, RULES_DATE, bracket_floor,
                                 game_changer, is_fast_mana)
-from mtg_utils.cards import (BASIC_TYPE_COLOUR, COLOURS, CONDITIONAL_TAP_MARKERS,
+from mtg_utils.cards import (copy_limit, BASIC_TYPE_COLOUR, COLOURS, CONDITIONAL_TAP_MARKERS,
                              CONDITIONAL_TAP_PATTERNS, FETCH_BASIC, FETCH_TAPPED,
                              MANA_SYMBOLS, ORDINALS, TURN_TAP, WORDNUM,
                              enters_tapped, enters_tapped_turn, faces,
@@ -89,11 +92,13 @@ from mtg_utils.castability import (PLAYSIM_MAX_TURNS, PLAYSIM_TURNS, _match,
                                    castable, castable_faces, pip_string,
                                    pips_from_cost, playable_set, playsim,
                                    playsim_report, probability, tapped_at)
-from mtg_utils.decklist import (DECISION, apply_swaps, as_cmdrs, by_front_face,
+from mtg_utils.decklist import (DECISION, repeatable_adds, apply_swaps, as_cmdrs, by_front_face,
                                 diff_multiset, flat,
                                 parse_swaps, read_decisions, read_decklist,
                                 split_names, write_arena_deck,
                                 write_deck)
+from mtg_utils.deck_pass import (combo_changes, parse_plan,
+                                 pass_failures, too_many_copies)
 from mtg_utils.formats import (DEFAULT_FORMAT, FORMATS, deck_size, is_legal,
                                legality, says_illegal)
 from mtg_utils.formats import spec as format_spec
@@ -136,7 +141,7 @@ from mtg_utils.sources.spellbook import (spellbook, spellbook_name,
 from mtg_utils.report import (report_arena_wildcards, report_calibrate,
                               report_combos, report_contention,
                               report_ceiling, report_diff, report_floor,
-                              report_mana, report_own, report_primer,
+                              report_mana, report_own, report_pass, report_primer,
                               report_roster, report_skeleton, report_swap,
                               report_variants, report_verify)
 
