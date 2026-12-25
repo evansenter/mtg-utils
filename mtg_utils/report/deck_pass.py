@@ -114,7 +114,10 @@ def _write(path, out, cmdr, before, after, size, fmt, arena_cache):
 def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
          arena_cache):
     """(failures, warnings) for one deck, printing its figures on the way."""
-    cmdr, entries = read_decklist(path)
+    try:
+        cmdr, entries = read_decklist(path)
+    except (OSError, UnicodeDecodeError) as e:
+        return [f"cannot read the decklist, which must be UTF-8 text: {e}"], []
     if not cmdr:
         return ["no commander line"], []
     adds = [add for _cut, add in swaps]

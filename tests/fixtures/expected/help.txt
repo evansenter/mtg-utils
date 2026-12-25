@@ -105,11 +105,11 @@ options:
                         separator rule as --adds, and note that a mis-split
                         cut PASSES vacuously, so use ';' when in doubt
   --arena-cache ARENA_CACHE
-                        write --arena: on-disk cache of Arena printings, one
-                        Scryfall search per card on a miss
+                        write/pass --arena: on-disk cache of Arena printings,
+                        one Scryfall search per card on a miss
   --collection COLLECTION
                         ManaBox CSV export read for ownership (own, roster,
-                        ceiling, contention, audit); defaults to
+                        ceiling, contention, audit, pass); defaults to
                         $MTG_COLLECTION
   --rec-cache REC_CACHE
                         ceiling/floor: on-disk cache for EDHREC / edhtop16
@@ -133,7 +133,7 @@ options:
                         key checked, and the table size the play/draw framing
                         assumes
   --arena               own: report wildcard cost by rarity instead of a paper
-                        buy list; write: emit an Arena import block
+                        buy list; write/pass: emit an Arena import block
   --turns TURNS         mana/pass: how far the play simulation runs (default
                         7, at most 12); a line landing later is not measured
   --lines LINES         mana: also measure these cards in the play simulation,
@@ -142,7 +142,7 @@ options:
   --colours COLOURS     roster: walk these colours instead of the commander's
                         whole identity, e.g. --colours BRG; narrows only,
                         never widens
-  --size SIZE           verify/write: expected total cards including
+  --size SIZE           verify/write/pass: expected total cards including
                         commanders; defaults to the --format's size
   --bracket {1,2,3,4,5}
                         verify/pass: the official bracket this deck is meant

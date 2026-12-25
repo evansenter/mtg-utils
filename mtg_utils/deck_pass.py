@@ -20,30 +20,34 @@ def parse_plan(path):
     """
     decks, seen = [], {}
     base = os.path.dirname(path)
-    with open(path, encoding="utf-8-sig") as f:
-        for n, line in enumerate(f, 1):
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            where = f"{path} line {n}"
-            if line.startswith("[") and line.endswith("]"):
-                deck = os.path.join(base, line[1:-1].strip())
-                if not os.path.isfile(deck):
-                    raise SystemExit(f"{where}: no decklist at {deck}")
-                real = os.path.realpath(deck)
-                if real in seen:
-                    raise SystemExit(f"{where}: {line} is already on line "
-                                     f"{seen[real]}. Put its swaps together.")
-                seen[real] = n
-                decks.append((deck, []))
-                continue
-            cut, arrow, add = (x.strip() for x in line.partition("->"))
-            if not cut or not add or "->" in add:
-                raise SystemExit(f"{where}: cannot read {line!r} as "
-                                 f"'[deck.txt]' or 'Cut -> Add'")
-            if not decks:
-                raise SystemExit(f"{where}: a swap before any [deck.txt] line")
-            decks[-1][1].append((cut, add))
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            lines = f.read().splitlines()
+    except UnicodeDecodeError as e:
+        raise SystemExit(f"{path}: not UTF-8 text ({e})")
+    for n, line in enumerate(lines, 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        where = f"{path} line {n}"
+        if line.startswith("[") and line.endswith("]"):
+            deck = os.path.join(base, line[1:-1].strip())
+            if not os.path.isfile(deck):
+                raise SystemExit(f"{where}: no decklist at {deck}")
+            real = os.path.realpath(deck)
+            if real in seen:
+                raise SystemExit(f"{where}: {line} is already on line "
+                                 f"{seen[real]}. Put its swaps together.")
+            seen[real] = n
+            decks.append((deck, []))
+            continue
+        cut, arrow, add = (x.strip() for x in line.partition("->"))
+        if not cut or not add or "->" in add:
+            raise SystemExit(f"{where}: cannot read {line!r} as "
+                             f"'[deck.txt]' or 'Cut -> Add'")
+        if not decks:
+            raise SystemExit(f"{where}: a swap before any [deck.txt] line")
+        decks[-1][1].append((cut, add))
     if not decks:
         raise SystemExit(f"{path}: no [deck.txt] line, so nothing to check")
     return decks

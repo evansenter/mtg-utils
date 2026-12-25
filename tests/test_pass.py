@@ -376,3 +376,26 @@ def test_a_commander_past_the_horizon_says_so(run, swap, turns, measured):
     assert code == 0
     assert ("Muldrotha, the Gravetide on curve: not measured" in out) \
         is not measured
+
+
+def test_a_deck_file_that_cannot_be_read_fails_only_itself(run, tmp_path):
+    """Saved as Latin-1, an accented name is not valid UTF-8."""
+    for n in ("good.txt", "good2.txt"):
+        shutil.copyfile(tmp_path / "multi.txt", tmp_path / n)
+    (tmp_path / "bad.txt").write_bytes(
+        "Muldrotha, the Gravetide\n\n1 Lim-Dûl's Vault\n".encode("latin-1"))
+    (tmp_path / "plan.txt").write_text("[good.txt]\n[bad.txt]\n[good2.txt]\n")
+    code, out = run("--plan=plan.txt", "--out-dir=new")
+    assert code == 2
+    assert "FAIL  cannot read the decklist" in out and "UTF-8" in out
+    assert "2 of 3 passed; failed: bad.txt" in out
+    assert sorted(os.listdir(tmp_path / "new")) == ["good.txt", "good2.txt"]
+
+
+def test_a_plan_that_is_not_utf8_says_so(tmp_path):
+    p = tmp_path / "plan.txt"
+    p.write_bytes("[a.txt]\nLim-Dûl's Vault -> Opt\n".encode("latin-1"))
+    (tmp_path / "a.txt").write_text("Cmdr\n\n1 X\n")
+    with pytest.raises(SystemExit) as e:
+        parse_plan(str(p))
+    assert "UTF-8" in str(e.value)

@@ -154,11 +154,11 @@ def main():
                          "separator rule as --adds, and note that a mis-split "
                          "cut PASSES vacuously, so use ';' when in doubt")
     ap.add_argument("--arena-cache", default="arena.json",
-                    help="write --arena: on-disk cache of Arena printings, "
+                    help="write/pass --arena: on-disk cache of Arena printings, "
                          "one Scryfall search per card on a miss")
     ap.add_argument("--collection", default=None,
                     help="ManaBox CSV export read for ownership (own, roster, "
-                         "ceiling, contention, audit); defaults to "
+                         "ceiling, contention, audit, pass); defaults to "
                          "$MTG_COLLECTION")
     ap.add_argument("--rec-cache", default="edhrec.json",
                     help="ceiling/floor: on-disk cache for EDHREC / edhtop16 pages")
@@ -193,7 +193,7 @@ def main():
                          "play/draw framing assumes")
     ap.add_argument("--arena", action="store_true",
                     help="own: report wildcard cost by rarity instead of a "
-                         "paper buy list; write: emit an Arena import block")
+                         "paper buy list; write/pass: emit an Arena import block")
     ap.add_argument("--turns", type=int, default=PLAYSIM_TURNS,
                     help=f"mana/pass: how far the play simulation runs "
                          f"(default {PLAYSIM_TURNS}, at most "
@@ -213,7 +213,7 @@ def main():
                          "commander's whole identity, e.g. --colours BRG; "
                          "narrows only, never widens")
     ap.add_argument("--size", type=int, default=None,
-                    help="verify/write: expected total cards including "
+                    help="verify/write/pass: expected total cards including "
                          "commanders; defaults to the --format's size")
     ap.add_argument("--bracket", type=int, choices=[1, 2, 3, 4, 5], default=None,
                     help="verify/pass: the official bracket this deck is meant "
