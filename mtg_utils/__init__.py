@@ -72,7 +72,7 @@ front face -- so every comparison reduces both sides. See cards.front_name.
 
 from mtg_utils.brackets import (FAST_MANA, RULES_DATE, bracket_floor,
                                 game_changer, is_fast_mana)
-from mtg_utils.cards import (BASIC_TYPE_COLOUR, COLOURS, CONDITIONAL_TAP_MARKERS,
+from mtg_utils.cards import (copy_limit, BASIC_TYPE_COLOUR, COLOURS, CONDITIONAL_TAP_MARKERS,
                              CONDITIONAL_TAP_PATTERNS, FETCH_BASIC, FETCH_TAPPED,
                              MANA_SYMBOLS, ORDINALS, TURN_TAP, WORDNUM,
                              enters_tapped, enters_tapped_turn, faces,
@@ -92,12 +92,12 @@ from mtg_utils.castability import (PLAYSIM_MAX_TURNS, PLAYSIM_TURNS, _match,
                                    castable, castable_faces, pip_string,
                                    pips_from_cost, playable_set, playsim,
                                    playsim_report, probability, tapped_at)
-from mtg_utils.decklist import (DECISION, apply_swaps, as_cmdrs, by_front_face,
+from mtg_utils.decklist import (DECISION, repeatable_adds, apply_swaps, as_cmdrs, by_front_face,
                                 diff_multiset, flat,
                                 parse_swaps, read_decisions, read_decklist,
                                 split_names, write_arena_deck,
                                 write_deck)
-from mtg_utils.deck_pass import (combo_changes, copy_limit, parse_plan,
+from mtg_utils.deck_pass import (combo_changes, parse_plan,
                                  pass_failures, too_many_copies)
 from mtg_utils.formats import (DEFAULT_FORMAT, FORMATS, deck_size, is_legal,
                                legality, says_illegal)

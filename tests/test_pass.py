@@ -8,7 +8,8 @@ import pytest
 from conftest import (FIXTURES, card, load_fixture_collection,
                       patch_everywhere)
 from mtg_utils import cli
-from mtg_utils.deck_pass import copy_limit, parse_plan, too_many_copies
+from mtg_utils.cards import copy_limit
+from mtg_utils.deck_pass import parse_plan, too_many_copies
 
 QUICK = ["--sims=30", "--trials=30", "--reps=1", "--jobs=1"]
 
@@ -213,7 +214,9 @@ def test_a_mana_figure_that_moved_only_warns(run, monkeypatch, moves):
     row = {"label": "T3 BB", "before": 80.0, "after": 60.0, "delta": -20.0,
            "noise": 1.0, "beyond_noise": moves}
     patch_everywhere(monkeypatch, "compare_swap",
-                     lambda *a, **kw: {"sources": [row], "play": []})
+                     lambda *a, **kw: {"sources": [row], "play": [],
+                                      "after": {"all_rows": []},
+                                      "sources_only_after": []})
     code, out = run("multi.txt", "--swap=Negate->Island")
     assert code == 0
     assert ("WARN  mana: 1 of 1 lines moved" in out) is moves
@@ -277,3 +280,99 @@ def test_a_run_that_cannot_work_stops_before_writing(run, tmp_path, argv, why):
     assert code == 2 and why in out
     assert (tmp_path / "multi.txt").read_bytes() == before
     assert not (tmp_path / "new").exists()
+
+
+# --- found in review ---------------------------------------------------
+def _scry(tmp_path, monkeypatch, *cards):
+    """Serve the multi cache plus `cards`, only for names actually asked for."""
+    import json
+    scry = json.loads((tmp_path / "multi.scry.json").read_text(encoding="utf-8"))
+    extra = {c["name"].lower(): c for c in cards}
+
+    def fetch(names, path=None):
+        got = {n.lower() for n in names}
+        return {**scry, **{k: c for k, c in extra.items() if k in got}}, []
+    patch_everywhere(monkeypatch, "scry_fetch", fetch)
+
+
+def _spell(name, cost, cmc, text="", ci="B"):
+    return card(name=name, type_line="Creature — Rat", mana_cost=cost, cmc=cmc,
+                oracle_text=text, color_identity=[ci],
+                legalities={"commander": "legal"})
+
+
+def test_a_card_swapped_in_and_out_again_is_looked_up(run, tmp_path,
+                                                      monkeypatch):
+    _scry(tmp_path, monkeypatch, _spell("Typhoid Rats", "{B}", 1.0))
+    code, out = run("multi.txt",
+                    "--swap=Negate->Typhoid Rats,Typhoid Rats->Island")
+    assert code == 0, out
+
+
+def test_an_unknown_card_swapped_in_and_out_fails_only_its_deck(run, tmp_path):
+    (tmp_path / "plan.txt").write_text(
+        "[multi.txt]\nNegate -> Typoid Rats\nTypoid Rats -> Island\n")
+    import mtg_utils.report.deck_pass as dp
+    real = dp.scry_fetch
+    dp.scry_fetch = lambda names, path=None: real(
+        [n for n in names if n != "Typoid Rats"], path)
+    try:
+        code, out = run("--plan=plan.txt")
+    finally:
+        dp.scry_fetch = real
+    assert code == 2 and "Typoid Rats: not found on Scryfall" in out
+    assert "0 of 1 passed" in out
+
+
+def test_another_copy_is_fine_when_the_card_allows_it(run, tmp_path,
+                                                      monkeypatch):
+    _scry(tmp_path, monkeypatch, _spell(
+        "Rat Colony", "{1}{B}", 2.0,
+        "A deck can have any number of cards named Rat Colony."))
+    _edit(tmp_path / "multi.txt", "1 Negate\n", "1 Rat Colony\n")
+    code, out = run("multi.txt", "--swap=Swan Song->Rat Colony", "--out=new.txt")
+    assert code == 0, out
+    assert "2 Rat Colony" in (tmp_path / "new.txt").read_text(encoding="utf-8")
+
+
+def test_another_copy_of_an_ordinary_card_fails(run):
+    code, out = run("multi.txt", "--swap=Negate->Sol Ring")
+    assert code == 2 and "the deck already has it" in out
+
+
+def test_a_new_hard_cost_is_reported(run, tmp_path, monkeypatch):
+    _scry(tmp_path, monkeypatch, _spell("Phyrexian Obliterator", "{B}{B}{B}{B}",
+                                        4.0))
+    code, out = run("multi.txt", "--swap=Negate->Phyrexian Obliterator")
+    assert code == 0
+    line = next(l for l in out.splitlines() if "new cost" in l)
+    assert "WARN" in line and "Phyrexian Obliterator" in line and "%" in line
+
+
+def test_scryfall_failing_on_one_deck_does_not_stop_the_others(
+        run, tmp_path, monkeypatch):
+    import json
+    scry = json.loads((tmp_path / "multi.scry.json").read_text(encoding="utf-8"))
+    calls = []
+
+    def flaky(names, path=None):
+        calls.append(1)
+        if len(calls) == 1:
+            raise SystemExit("Scryfall /cards/collection failed after retries")
+        return scry, []
+    patch_everywhere(monkeypatch, "scry_fetch", flaky)
+    shutil.copyfile(tmp_path / "multi.txt", tmp_path / "good.txt")
+    (tmp_path / "plan.txt").write_text("[multi.txt]\n[good.txt]\n")
+    code, out = run("--plan=plan.txt")
+    assert code == 2 and "FAIL  Scryfall /cards/collection failed" in out
+    assert "1 of 2 passed; failed: multi.txt" in out
+
+
+@pytest.mark.parametrize("swap", [[], ["--swap=Negate->Island"]])
+@pytest.mark.parametrize("turns,measured", [("5", False), ("6", True)])
+def test_a_commander_past_the_horizon_says_so(run, swap, turns, measured):
+    """Muldrotha costs six."""
+    code, out = run("multi.txt", f"--turns={turns}", *swap)
+    assert code == 0
+    assert ("Muldrotha, the Gravetide on curve: not measured" in out) \
+        is not measured

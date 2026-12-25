@@ -6,10 +6,11 @@ import os
 
 from mtg_utils.analysis import (analyse_mana, buy_list, commander_lines,
                                 compare_swap, verify)
+from mtg_utils.castability import PLAYSIM_TURNS
 from mtg_utils.deck_pass import (combo_changes, decision_lines, pass_failures,
                                  same_deck, too_many_copies)
 from mtg_utils.decklist import (apply_swaps, flat, read_decklist,
-                                write_arena_deck, write_deck)
+                                repeatable_adds, write_arena_deck, write_deck)
 from mtg_utils.formats import deck_size
 from mtg_utils.report.mana import _swap_row
 from mtg_utils.sources.arena import arena_printings
@@ -28,14 +29,19 @@ def _names(names):
 
 def _mana(cmdr, entries, after, scry, swaps, budget):
     """The commander's own lines, and every line the swaps clearly moved."""
-    labels = [l[0] for l in commander_lines(cmdr, scry)]
+    labels = []
+    for label, mv, _pips in commander_lines(cmdr, scry):
+        if mv > budget["turns"]:
+            print(f"  {label}: not measured, it costs {mv} and the play sim "
+                  f"stops at turn {budget['turns']} (--turns)")
+        else:
+            labels.append(label)
     if not swaps:
         sim = analyse_mana(cmdr, after, scry, **budget)["sim"]
         for label in labels:
-            if label in sim["play"]["lines"]:
-                play, draw = (sim[s]["lines"][label][0] for s in ("play", "draw"))
-                print(f"  {label + ' (play sim)':44s} {play:6.1f}% on the play, "
-                      f"{draw:.1f}% on the draw")
+            play, draw = (sim[s]["lines"][label][0] for s in ("play", "draw"))
+            print(f"  {label + ' (play sim)':44s} {play:6.1f}% on the play, "
+                  f"{draw:.1f}% on the draw")
         return []
     c = compare_swap(cmdr, entries, scry, swaps, **budget)
     # The label carries the side, and the two models never share a row.
@@ -45,10 +51,15 @@ def _mana(cmdr, entries, after, scry, swaps, budget):
     for model, r in rows:
         if r["label"] in own or r["beyond_noise"]:
             print(f"{_swap_row(r)}   {model}")
+    # A cost only one of the two decks has cannot be compared, and a new one
+    # is often the hardest spell in the list.
+    new = {r[1:4]: r for r in c["after"]["all_rows"]}
+    warnings = [f"new cost, {100 * new[k][0]:.1f}% by turn {k[0]} (sources "
+                f"model): {_names(new[k][4])}" for k in c["sources_only_after"]]
     moved = sum(r["beyond_noise"] for _m, r in rows)
     if not moved:
-        return []
-    return [f"mana: {moved} of {len(rows)} lines moved beyond noise "
+        return warnings
+    return warnings + [f"mana: {moved} of {len(rows)} lines moved beyond noise "
             f"(about 1 in 20 does by chance)"]
 
 
@@ -106,14 +117,19 @@ def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
     cmdr, entries = read_decklist(path)
     if not cmdr:
         return ["no commander line"], []
+    adds = [add for _cut, add in swaps]
     try:
-        after = apply_swaps(cmdr, entries, swaps)
+        scry, _nf = scry_fetch(flat(cmdr, entries) + adds, cache)
+        after = apply_swaps(cmdr, entries, swaps, repeatable_adds(swaps, scry))
     except SystemExit as e:
         return [str(e).removeprefix("--swap: ")], []
-    scry, _nf = scry_fetch(flat(cmdr, entries) + list(after), cache)
     v = verify(cmdr, after, scry, fmt)
     failures = pass_failures(v, too_many_copies(cmdr, after, scry), size, fmt,
                              bracket)
+    # An add that a later swap cut again is in neither deck, so verify never
+    # saw it, and the comparison cannot run without it.
+    failures += [f"{n}: not found on Scryfall" for n in adds
+                 if n.lower() not in scry and n not in after]
     warnings = []
     if v["stale_game_changers"]:
         warnings.append(f"the Scryfall cache has old Game Changer flags: "
@@ -143,7 +159,7 @@ def _one(path, swaps, out, cache, owned, budget, fmt, size, bracket,
 
 def report_pass(decks, cache=None, fmt=None, size=None, bracket=None,
                 sims=8000, trials=20000, seed=17, reps=3, jobs=1,
-                arena_cache=None):
+                arena_cache=None, turns=PLAYSIM_TURNS):
     """Check each (path, swaps, out path or None). True when all of them pass.
 
     Only a broken rule fails a deck; everything else is a warning. A deck that
@@ -151,7 +167,8 @@ def report_pass(decks, cache=None, fmt=None, size=None, bracket=None,
     imports instead of decklists.
     """
     size = deck_size(fmt) if size is None else size
-    budget = dict(sims=sims, trials=trials, seed=seed, reps=reps, jobs=jobs)
+    budget = dict(sims=sims, trials=trials, seed=seed, reps=reps, jobs=jobs,
+                  turns=turns)
     try:
         owned = load_collection()
     except SystemExit:

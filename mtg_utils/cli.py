@@ -195,7 +195,7 @@ def main():
                     help="own: report wildcard cost by rarity instead of a "
                          "paper buy list; write: emit an Arena import block")
     ap.add_argument("--turns", type=int, default=PLAYSIM_TURNS,
-                    help=f"mana: how far the play simulation runs "
+                    help=f"mana/pass: how far the play simulation runs "
                          f"(default {PLAYSIM_TURNS}, at most "
                          f"{PLAYSIM_MAX_TURNS}); a line landing later is not "
                          f"measured")
@@ -254,7 +254,7 @@ def main():
         sys.exit(0 if report_pass(
             _pass_decks(ap, a), a.cache, a.fmt, size, a.bracket, a.sims,
             a.trials, a.seed, a.reps, a.jobs,
-            a.arena_cache if a.arena else None) else 2)
+            a.arena_cache if a.arena else None, a.turns) else 2)
     if not a.target:
         ap.error(f"`{a.cmd}` needs a target")
 

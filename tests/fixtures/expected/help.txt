@@ -134,8 +134,8 @@ options:
                         assumes
   --arena               own: report wildcard cost by rarity instead of a paper
                         buy list; write: emit an Arena import block
-  --turns TURNS         mana: how far the play simulation runs (default 7, at
-                        most 12); a line landing later is not measured
+  --turns TURNS         mana/pass: how far the play simulation runs (default
+                        7, at most 12); a line landing later is not measured
   --lines LINES         mana: also measure these cards in the play simulation,
                         each at its own turn beside its baseline, 'A;B'; same
                         separator rule as --adds

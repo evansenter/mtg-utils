@@ -12,7 +12,7 @@ from mtg_utils.castability import (PLAYSIM_MAX_TURNS, PLAYSIM_TURNS,
                                    at_least_in_draw, castable_faces,
                                    pip_string, pips_from_cost,
                                    playsim_report, probability)
-from mtg_utils.decklist import apply_swaps, as_cmdrs, flat
+from mtg_utils.decklist import apply_swaps, as_cmdrs, flat, repeatable_adds
 from mtg_utils.formats import says_illegal
 from mtg_utils.parallel import pmap
 from mtg_utils.formats import spec as format_spec
@@ -644,7 +644,7 @@ def t95(df):
 
 
 def compare_swap(cmdr, entries, scry, swaps, sims, trials, seed=17, reps=3,
-                 jobs=1):
+                 jobs=1, turns=PLAYSIM_TURNS):
     """Measure a named swap: the same deck before and after, as data.
 
     `variants` sweeps COUNTS. It could not answer "what does swapping these
@@ -681,10 +681,12 @@ def compare_swap(cmdr, entries, scry, swaps, sims, trials, seed=17, reps=3,
             f"target would be modelled as producing no mana, which reads as a "
             f"catastrophic result rather than as a misspelling.")
     base = analyse_mana(cmdr, entries, scry, sims, trials, seed, reps=reps,
-                        jobs=jobs)
-    after_entries = apply_swaps(cmdr, entries, swaps)
+                        jobs=jobs, turns=turns)
+    after_entries = apply_swaps(cmdr, entries, swaps,
+                                repeatable_adds(swaps, scry))
     after = analyse_mana(cmdr, after_entries, scry, sims, trials, seed,
-                         lines=base["lines"], reps=reps, jobs=jobs)
+                         lines=base["lines"], reps=reps, jobs=jobs,
+                         turns=turns)
 
     crit = t95(2 * (reps - 1)) if reps > 1 else None
 
