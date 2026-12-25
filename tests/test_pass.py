@@ -9,7 +9,8 @@ from conftest import (FIXTURES, card, load_fixture_collection,
                       patch_everywhere)
 from mtg_utils import cli
 from mtg_utils.cards import copy_limit
-from mtg_utils.deck_pass import parse_plan, too_many_copies
+from mtg_utils.deck_pass import parse_plan
+from mtg_utils.decklist import too_many_copies
 
 QUICK = ["--sims=30", "--trials=30", "--reps=1", "--jobs=1"]
 
@@ -399,3 +400,23 @@ def test_a_plan_that_is_not_utf8_says_so(tmp_path):
     with pytest.raises(SystemExit) as e:
         parse_plan(str(p))
     assert "UTF-8" in str(e.value)
+
+
+def test_spellbook_is_asked_while_the_mana_runs(run, monkeypatch):
+    """Both lists and the simulation have to be in flight at the same time, or
+    the barrier breaks and the run fails."""
+    import threading
+    together = threading.Barrier(3, timeout=5)
+
+    def ask(deck):
+        together.wait()
+        return []
+    run.fakes["answer"] = ask
+
+    def compare(*a, **kw):
+        together.wait()
+        return {"sources": [], "play": [], "after": {"all_rows": []},
+                "sources_only_after": []}
+    patch_everywhere(monkeypatch, "compare_swap", compare)
+    code, out = run("multi.txt", "--swap=Negate->Island")
+    assert code == 0 and "0 -> 0" in out
