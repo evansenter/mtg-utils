@@ -12,7 +12,7 @@ from mtg_utils.castability import (PLAYSIM_MAX_TURNS, PLAYSIM_TURNS,
                                    at_least_in_draw, castable_faces,
                                    pip_string, pips_from_cost,
                                    playsim_report, probability)
-from mtg_utils.decklist import apply_swaps, as_cmdrs, flat, repeatable_adds
+from mtg_utils.decklist import apply_swaps, as_cmdrs, flat, repeatable_adds, too_many_copies
 from mtg_utils.formats import says_illegal
 from mtg_utils.parallel import pmap
 from mtg_utils.formats import spec as format_spec
@@ -120,6 +120,7 @@ def verify(cmdr, entries, scry, fmt=None):
                               if legality == "commander" else None),
             "nonland": nonland, "avg_mv": mv_sum / nonland if nonland else 0,
             "game_changers": sorted(gc), "illegal": illegal,
+            "too_many_copies": too_many_copies(cmdr, entries, scry),
             "ci_violations": ci_bad, "truly_tapped": truly,
             "conditional_tapped": cond,
             "turn_tapped": turn_tap,

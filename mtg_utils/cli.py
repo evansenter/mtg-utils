@@ -8,7 +8,7 @@ from mtg_utils import __doc__ as _BANNER
 from mtg_utils.analysis import named_lines
 from mtg_utils.castability import PLAYSIM_MAX_TURNS, PLAYSIM_TURNS
 from mtg_utils.deck_pass import parse_plan
-from mtg_utils.decklist import (flat, parse_swaps, read_decklist,
+from mtg_utils.decklist import (decision_lines, flat, parse_swaps, read_decklist,
                                 split_names, write_arena_deck, write_deck)
 from mtg_utils.formats import DEFAULT_FORMAT, FORMATS, deck_size
 from mtg_utils.parallel import default_jobs
@@ -367,4 +367,4 @@ def main():
         else:
             write_deck(cmdr, entries, a.out or "final_deck.txt",
                        split_names(a.adds), split_names(a.cuts),
-                       size=size, fmt=a.fmt)
+                       size=size, fmt=a.fmt, notes=decision_lines(a.target))

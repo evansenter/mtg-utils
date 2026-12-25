@@ -91,6 +91,10 @@ def report_verify(cmdr, entries, scry, fmt=None, size=None, bracket=None):
         _bracket_lines(v, bracket)
     print(f"  illegal: {v['illegal'] or 'none'}")
     print(f"  colour identity violations: {v['ci_violations'] or 'none'}")
+    if v["too_many_copies"]:
+        print("  *** TOO MANY COPIES: "
+              + ", ".join(f"{name} ({n}, limit {limit})"
+                          for name, n, limit in v["too_many_copies"]) + " ***")
     # The format's size, not a constant. Everything else in this block
     # was already right on a 60-card list -- only the warning was wrong,
     # and a wrong warning makes a correct deck look broken.

@@ -10,7 +10,9 @@ worker, which costs time and never correctness -- see the note there.
 a caller that does not ask for workers gets exactly the code path it always
 had, monkeypatches included. The CLI asks for one worker per CPU.
 """
+import multiprocessing
 import os
+import threading
 from concurrent.futures import ProcessPoolExecutor
 
 
@@ -31,8 +33,13 @@ def pmap(fn, calls, jobs=1):
     calls = list(calls)
     if jobs <= 1 or len(calls) <= 1:
         return [fn(*args) for args in calls]
+    # Linux forks by default before 3.14, and a fork copies any lock another
+    # thread holds, locked for good. `pass` has such threads; see _one there.
+    ctx = (multiprocessing.get_context("spawn")
+           if threading.active_count() > 1 else None)
     try:
-        ex = ProcessPoolExecutor(max_workers=min(jobs, len(calls)))
+        ex = ProcessPoolExecutor(max_workers=min(jobs, len(calls)),
+                                 mp_context=ctx)
     except (OSError, NotImplementedError):
         # No working POSIX semaphores (no /dev/shm: some sandboxes, Termux).
         # The serial loop gives the identical answer, so fall back to it
