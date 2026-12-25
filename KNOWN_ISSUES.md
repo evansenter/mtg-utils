@@ -1518,8 +1518,9 @@ source on purpose.
 
 **A type condition ignored the deck (#46).** Mistrise Village ("unless you
 control a Mountain or a Forest") was untapped in a mono-blue deck. It is now
-truly tapped when no other land in the library has a named type, in both models
-and in the `mana` header.
+truly tapped when no other land in the library has a named type and no card
+grants one (Urborg, Swampbenders, Blood Moon), in both models and in the `mana`
+header.
 
 ### Left alone
 
