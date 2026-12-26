@@ -125,6 +125,17 @@ def edhrec_fetch(slug, cache_path=None, page="commanders"):
     return data
 
 
+def edhrec_average(cmdrs, cache_path=None):
+    """EDHREC's average deck for this commander, as {name: copies}, or None.
+
+    The commander is not in it. The page is one EDHREC builds out of every deck
+    it has for the commander, so it is a reference and not a target.
+    """
+    data = edhrec_fetch(edhrec_slug(cmdrs), cache_path, "average-decks")
+    groups = ((data or {}).get("deck") or {}).get("cards") or {}
+    return {n: q for cards in groups.values() for n, q in cards} or None
+
+
 def parse_commander_page(data):
     """EDHREC commander JSON -> (rows, capped_lists).
 

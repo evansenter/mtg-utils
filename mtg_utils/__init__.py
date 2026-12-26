@@ -18,19 +18,18 @@ the accelerants were counted -- so a lands-only figure is a statement about
 land count, not about castability.
 
 `verify` and most others fill the Scryfall cache for the deck they read. Once that
-holds the deck, verify, mana, variants, skeleton and own are offline, and roster
-and primer go to Scryfall only for a card it lacks. ceiling, floor, combos,
+holds the deck, verify, mana, variants and own are offline, and roster and primer
+go to Scryfall only for a card it lacks. ceiling, floor, combos,
 moxfield, diff, calibrate, and audit and pass (which run combos) reach the
 network every time. Ownership reads a ManaBox CSV export: --collection.
 
 Subcommands
 -----------
   verify      count, legality, colour identity, Game Changers and the lowest
-              official bracket they allow, average MV
+              official bracket they allow, average MV and the curve
   mana        sources model + play simulation, worst lines first, with the
               tapped-land classes and the mulligan floor
   roster      land roster walk: every cycle slot, IN / benched / buy
-  skeleton    slot budget and curve: total = commanders + lands + non-land
   ceiling     EDHREC inclusion: what is above the bar and missing from the
               list, with ownership and price
   floor       the inverse of ceiling: what is IN the list and below the bar,
@@ -44,7 +43,8 @@ Subcommands
   primer      check every [[Card]] link in a primer against the decklist
   pass        the whole check on one deck or a plan of several: applies the
               swaps, compares before and after, shows the official
-              bracket, writes the new list (--arena: an Arena import), and
+              bracket and what the deck does (ramp, removal, wipes...),
+              writes the new list (--arena: an Arena import), and
               exits 2 when a deck breaks a rule
   audit       verify + mana + roster + combos + own  (full pass, no variants)
   calibrate   re-measure every live deck into one table (never store the rows)
@@ -94,6 +94,8 @@ from mtg_utils.decklist import (repeatable_adds,
                                 parse_swaps, read_decklist,
                                 split_names, write_arena_deck,
                                 write_deck)
+from mtg_utils.categories import (CATEGORIES, category_changes, category_ids,
+                                  deck_categories)
 from mtg_utils.deck_pass import (combo_changes, parse_plan,
                                  pass_failures)
 from mtg_utils.formats import (DEFAULT_FORMAT, FORMATS, deck_size, is_legal,
@@ -106,24 +108,23 @@ from mtg_utils.roster import (ANY_COLOUR, FETCHLANDS, OFF_ROSTER_RANK,
                               roster_colours, roster_names, roster_slot,
                               roster_status, roster_walk)
 from mtg_utils.analysis import (ARENA_RARITIES, CEILING_BAR, CURVE_TOP, FLOOR_BAR, FLOOR_HEADER_STEMS,
-                                SKELETON_TYPES,
                                 BUY_BUCKETS, analyse_mana, buy_list,
                                 ceiling_audit,
                                 combo_completions, commander_lines,
-                                compare_swap, deck_skeleton,
+                                compare_swap,
                                 display_floor_bound, floor_audit,
                                 land_roster_note, mean_spread, named_lines,
                                 opening_hand_floor, primer_audit,
                                 line_candidates, replicate_playsim,
                                 replicate_playsim_many, split_budget,
                                 sweep_variants, t95,
-                                type_bucket, verify, wildcard_cost,
+                                verify, wildcard_cost,
                                 worst_lines)
 from mtg_utils.sources import UA_BROWSER, UA_TOOL
 from mtg_utils.sources.collection import COLLECTION, load_collection
 from mtg_utils.sources.moxfield import (moxfield_deck, moxfield_user_decks,
                                         parse_moxfield)
-from mtg_utils.sources.edhrec import (EDHREC_PAGES, PAGE_CAP, display_floors, edhrec_fetch,
+from mtg_utils.sources.edhrec import (EDHREC_PAGES, PAGE_CAP, display_floors, edhrec_average, edhrec_fetch,
                                       edhrec_slug, parse_commander_page)
 from mtg_utils.sources.ranking import (MIN_DECKS, fetch_ranking,
                                        page_note, page_too_thin,
@@ -131,13 +132,14 @@ from mtg_utils.sources.ranking import (MIN_DECKS, fetch_ranking,
 from mtg_utils.sources.arena import (PRINTING_FIELDS, arena_fetch,
                                      arena_printings, pick_arena_printing)
 from mtg_utils.sources.scryfall import scry_fetch
+from mtg_utils.sources.tags import tag_fetch
 from mtg_utils.sources.spellbook import (spellbook, spellbook_name,
                                          variant_says_illegal)
 from mtg_utils.report import (report_arena_wildcards, report_calibrate,
                               report_combos,
                               report_ceiling, report_diff, report_floor,
                               report_mana, report_own, report_pass, report_primer,
-                              report_roster, report_skeleton, report_swap,
+                              report_roster, report_swap,
                               report_variants, report_verify)
 
 

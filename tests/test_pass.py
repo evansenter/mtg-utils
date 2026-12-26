@@ -1,5 +1,7 @@
 """`pass`: what fails a deck, what only warns, and what gets written."""
+import json
 import os
+import re
 import shutil
 from collections import Counter
 
@@ -8,6 +10,7 @@ import pytest
 from conftest import (FIXTURES, card, load_fixture_collection,
                       patch_everywhere)
 from mtg_utils import cli
+from mtg_utils.categories import category_ids
 from mtg_utils.cards import copy_limit
 from mtg_utils.deck_pass import parse_plan
 from mtg_utils.decklist import too_many_copies
@@ -82,7 +85,16 @@ NOTE = "# CUT: Sol Ring -- too good, see [[Mana Crypt]]"
 @pytest.fixture
 def run(tmp_path, monkeypatch, capsys):
     """Run `pass` over copies of the fixture decks: (exit code, output)."""
-    fakes = {"answer": lambda deck: [], "owned": load_fixture_collection}
+    with open(os.path.join(FIXTURES, "oracle_tags.jsonl"),
+              encoding="utf-8") as f:
+        ids = category_ids([json.loads(l) for l in f])
+    fakes = {"answer": lambda deck: [], "owned": load_fixture_collection,
+             "tags": lambda: ("2026-12-25", ids, None),
+             "ids": ids,
+             "average": lambda: {"Toxic Deluge": 1, "Island": 9}}
+    patch_everywhere(monkeypatch, "tag_fetch", lambda path=None: fakes["tags"]())
+    patch_everywhere(monkeypatch, "edhrec_average",
+                     lambda cmdr, path=None: fakes["average"]())
 
     def fake_spellbook(cmdr, entries, scry=None):
         return {"included": fakes["answer"](entries)}
@@ -186,6 +198,106 @@ def test_combos_gained_and_lost_only_warn(run):
     assert "1 -> 2" in out
     assert "WARN  combo lost: Negate + Sol Ring" in out
     assert "WARN  combo gained: Island + Sol Ring" in out
+
+
+# --- categories --------------------------------------------------------
+NO_WIPES = "--swap=Toxic Deluge->Island;Cyclonic Rift->Island"
+
+
+def _row(out, label):
+    """The numbers and any flag on one category's line."""
+    (line,) = [l for l in out.splitlines() if l.startswith(f"    {label}  ")]
+    return re.split(r"\s{2,}", line.strip())[1:]
+
+
+def test_losing_a_category_warns_and_is_the_last_line(run, tmp_path):
+    code, out = run("multi.txt", NO_WIPES, "--out=new.txt")
+    assert code == 0 and (tmp_path / "new.txt").exists()
+    assert _row(out, "board wipes") == ["2", "0", "1", "NONE LEFT"]
+    assert "      out: Cyclonic Rift, Toxic Deluge\n" in out
+    assert _row(out, "counterspells") == ["8", "8", "0"]
+    assert out.splitlines()[-1] == (
+        "WARNING: multi.txt: board wipes: none left, 2 -> 0, "
+        "out: Cyclonic Rift, Toxic Deluge")
+
+
+def test_a_plan_repeats_every_decks_losses_at_the_end(run, tmp_path):
+    shutil.copyfile(tmp_path / "multi.txt", tmp_path / "b.txt")
+    (tmp_path / "plan.txt").write_text(
+        "[multi.txt]\nToxic Deluge -> Island\n[b.txt]\nNegate -> Island\n")
+    _code, out = run("--plan=plan.txt")
+    assert out.splitlines()[-2:] == [
+        "2 of 2 passed",
+        "WARNING: multi.txt: board wipes: halved, 2 -> 1, out: Toxic Deluge"]
+
+
+def test_a_card_that_joins_a_category_is_named(run, tmp_path):
+    _edit(tmp_path / "multi.txt", "1 Negate\n", "1 Island\n")
+    _code, out = run("multi.txt", "--swap=Island->Negate")
+    assert "      in: Negate\n" in out
+    assert "WARNING" not in out
+
+
+def test_without_swaps_there_is_one_count_and_no_loss(run):
+    code, out = run("multi.txt")
+    assert code == 0 and _row(out, "board wipes") == ["2", "1"]
+    assert "WARNING" not in out and "cards: " not in out
+
+
+def test_categories_names_every_card(run):
+    _code, out = run("multi.txt", "--categories")
+    assert "      cards: Cyclonic Rift, Toxic Deluge\n" in out
+    assert "    in none of these: Propaganda, " in out
+
+
+def test_no_tags_only_warns_and_says_so_last(run):
+    def down():
+        raise SystemExit("Scryfall's tag file did not download")
+    run.fakes["tags"] = down
+    code, out = run("multi.txt")
+    assert code == 0 and "board wipes" not in out
+    assert out.splitlines()[-1] == ("WARNING: categories not counted: "
+                                    "Scryfall's tag file did not download")
+
+
+def test_a_problem_with_the_tags_is_said_last(run):
+    run.fakes["tags"] = lambda: ("2026-11-01", run.fakes["ids"], "too old")
+    code, out = run("multi.txt")
+    assert code == 0 and _row(out, "board wipes") == ["2", "1"]
+    assert out.splitlines()[-1] == "WARNING: categories: too old"
+
+
+@pytest.mark.parametrize("average,why", [
+    (lambda: None, "EDHREC did not send one"),
+    (lambda: {"Not A Card": 1}, "Scryfall does not know Not A Card"),
+    # An edhrec.json cut short once ended the whole plan.
+    (lambda: json.loads("{"), "it could not be read (JSONDecodeError("),
+    (lambda: "x" in None, "it could not be read (TypeError("),
+    (lambda: [].items(), "it could not be read (AttributeError("),
+])
+def test_no_average_deck_leaves_the_column_out(run, monkeypatch, average, why):
+    import mtg_utils.report.deck_pass as dp
+    real = dp.scry_fetch
+    patch_everywhere(monkeypatch, "scry_fetch", lambda names, path=None: (
+        ({}, names) if names == ["Not A Card"] else real(names, path)))
+    run.fakes["average"] = average
+    code, out = run("multi.txt")
+    assert code == 0 and _row(out, "board wipes") == ["2"]
+    assert f"No average deck: {why}" in out
+
+
+def test_the_average_deck_is_not_asked_for_outside_commander(run, tmp_path):
+    cache = tmp_path / "multi.scry.json"
+    scry = json.loads(cache.read_text(encoding="utf-8"))
+    for c in scry.values():
+        c["legalities"]["brawl"] = "legal"
+    cache.write_text(json.dumps(scry), encoding="utf-8")
+    def asked():
+        raise AssertionError("EDHREC only has Commander decks")
+    run.fakes["average"] = asked
+    code, out = run("multi.txt", "--format=brawl")
+    assert code == 0 and _row(out, "board wipes") == ["2"]
+    assert "average deck" not in out.lower()
 
 
 def test_spellbook_being_down_only_warns(run):

@@ -11,7 +11,7 @@ or removing a rule.
 **No change may move a reported number unless moving it is the point of the change.**
 
 A figure that is wrong by half a point still looks plausible, and someone acts
-on it. `tests/test_golden.py` runs `verify`, `mana`, `roster`, `skeleton`,
+on it. `tests/test_golden.py` runs `verify`, `mana`, `roster`,
 `variants` and `--help` over five frozen decks and asserts stdout is
 byte-identical to `tests/fixtures/expected/`.
 
@@ -121,10 +121,12 @@ correctness constraints. Read #18 and #29 before touching it.
 | `formats.py` | three facts per format; imports nothing |
 | `brackets.py` | official bracket limits and the dated fast-mana list |
 | `deck_pass.py` | the plan file, and what fails a `pass` |
+| `categories.py` | what a card does, by Scryfall tag: ramp, removal, wipes... |
+| `sources/tags.py` | the tag file `pass` counts with, one download a month |
 | `sources/ranking.py` | the EDHREC fetch and guards `ceiling` and `floor` share; prints nothing |
 | `sources/arena.py` | the `(SET) NUMBER` an Arena line needs; `pick_arena_printing` is pure so it can be tested |
 | `report/mana.py` | `mana`, `variants`, the named swap: everything Monte Carlo |
-| `report/deck.py` | `verify`, `skeleton`, `roster`, `combos`, `primer`, `floor` |
+| `report/deck.py` | `verify`, `roster`, `combos`, `primer`, `floor` |
 | `report/own.py` | `own` and its Arena wildcards, `ceiling` |
 | `report/live.py` | `diff`, `calibrate` |
 | `report/deck_pass.py` | `pass` |
@@ -178,6 +180,9 @@ correctness constraints. Read #18 and #29 before touching it.
   between calls; `/cards/search`, `rulings_uri` and `prints_search_uri` need
   about 0.5s plus backoff. Guard every search loop and assert the result count.
 - **Scryfall's `legalities` is per CARD, not per printing.**
+- **What a card does comes from Scryfall's tags, never from searching its
+  text.** Tags are a tree: `tutor` and `draw` hold no cards themselves, only
+  child tags do.
 - **Reduce both sides of every name comparison with `front_name`.** EDHREC and
   Arena use front faces; Moxfield and Spellbook use `A // B`. Spellbook sent a
   front face drops the card and answers about a different deck.

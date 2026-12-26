@@ -21,6 +21,9 @@ from mtg_utils.profiles import (build_accel_profiles, build_land_profiles,
 from mtg_utils.roster import (OFF_ROSTER_RANK, PAIR_CYCLES, TRIPLE_CYCLES,
                               pair_from_type_line, roster_slot)
 
+CURVE_TOP = 7          # everything at or above this is one "7+" bucket
+
+
 # ============================================================ verify
 def verify(cmdr, entries, scry, fmt=None):
     """Counts, legality and colour identity. `fmt` defaults to Commander.
@@ -42,6 +45,7 @@ def verify(cmdr, entries, scry, fmt=None):
             ident |= set(scry[cn.lower()]["color_identity"])
     lands = nonland = mdfc = 0
     mv_sum = 0.0
+    curve = {}
     truly, cond, turn_tap = [], [], []
     truly_n = truly_back_n = cond_n = turn_n = 0
     for n, q in list(entries.items()) + [(cn, 1) for cn in cmdrs]:
@@ -73,7 +77,10 @@ def verify(cmdr, entries, scry, fmt=None):
             lands += q
         elif n not in cmdrs:
             nonland += q
-            mv_sum += float(front(c, "cmc", 0) or 0) * q
+            mv = float(front(c, "cmc", 0) or 0)
+            mv_sum += mv * q
+            slot = min(int(mv), CURVE_TOP)
+            curve[slot] = curve.get(slot, 0) + q
         if back:
             mdfc += q
         if is_front_land(c) or back:
@@ -117,6 +124,7 @@ def verify(cmdr, entries, scry, fmt=None):
             "bracket_cards": len(now_gc), "not_found": unread,
             "bracket_floor": (bracket_floor(len(now_gc), len(fast))
                               if legality == "commander" else None),
+            "curve": curve,
             "nonland": nonland, "avg_mv": mv_sum / nonland if nonland else 0,
             "game_changers": sorted(gc), "illegal": illegal,
             "too_many_copies": too_many_copies(cmdr, entries, scry),
@@ -901,9 +909,8 @@ def floor_audit(cmdr, entries, rows, floors, scry, threshold=FLOOR_BAR,
 
     Every non-land, non-commander card in the list lands in exactly one of
     those (or in `unresolved`, if Scryfall has never heard of it), and that
-    identity is ASSERTED here rather than printed for a reader to check --
-    the same discipline deck_skeleton uses. A card that silently belonged to
-    no group would read as a card nobody needs to think about.
+    identity is ASSERTED here rather than printed for a reader to check.
+    A card that silently belonged to no group would read as a card nobody needs to think about.
 
     LANDS ARE EXCLUDED, not scored and hidden. EDHREC's land data reflects a
     budget population, so inclusion is the wrong instrument for them and
@@ -926,8 +933,7 @@ def floor_audit(cmdr, entries, rows, floors, scry, threshold=FLOOR_BAR,
         if prev is None or r["inclusion"] > prev["inclusion"]:
             ranked[key] = r
     # QUANTITY, not distinct names. `entries` is a Counter: `verify` sums it
-    # to reach 100 and deck_skeleton asserts its identity against that total,
-    # so a figure this report prints [checked] has to be in the same units or
+    # to reach 100, so a figure this report prints [checked] has to be in the same units or
     # it reconciles with nothing. Counted by name it read "94 cards ... 34
     # lands" against verify's "100 cards = 2 commanders + 60 non-land + 38
     # lands" on the same file -- the four duplicate basics dropped out of both
@@ -1040,89 +1046,6 @@ def floor_audit(cmdr, entries, rows, floors, scry, threshold=FLOOR_BAR,
             "lands": lands, "unresolved": unresolved, "counts": counts,
             "threshold": threshold, "sort": sort,
             "considered": len(rows)}
-
-
-# Skeleton buckets are NOT report_own's buckets, and the two must not be
-# "deduplicated" into one list. `own` groups for SHOPPING -- it splits
-# Equipment out because that is how a buy list reads, and it skips basics
-# because ManaBox does not track them. A skeleton groups for SLOT BUDGETING,
-# where Instants and Sorceries are different decisions (interaction versus
-# value) and basics are most of the manabase. Same words, different job.
-SKELETON_TYPES = ("Land", "Creature", "Artifact", "Enchantment", "Instant",
-                  "Sorcery", "Planeswalker", "Battle")
-
-CURVE_TOP = 7          # everything at or above this is one "7+" bucket
-
-
-def type_bucket(type_line):
-    """First matching type on the FRONT face, in SKELETON_TYPES order.
-
-    Front face only: an MDFC whose front is a spell is a spell slot, and its
-    land back is already counted separately by verify. Order matters --
-    'Artifact Creature' is a creature slot, because that is the slot you
-    are budgeting when you write down "10 creatures".
-    """
-    front = (type_line or "").split("//")[0]
-    for t in SKELETON_TYPES:
-        if t in front:
-            return t
-    return "Other"
-
-
-def deck_skeleton(cmdr, entries, scry):
-    """The slot budget: 100 = commanders + lands + non-land, plus the curve.
-
-    Deciding land count, non-land count and the per-category budget BEFORE
-    selecting cards is what prevents repeated rebuilds, and nothing printed
-    it -- so every skeleton was hand arithmetic. Hand arithmetic has already
-    shipped a header block reading "24 lands plus 75 non-land" for a
-    100-card deck: the commander was missing from the sum and nothing caught
-    it.
-
-    So the identity is ASSERTED here, not printed for a reader to check. An
-    inconsistent total raises, and names the cards that did not land in any
-    bucket -- which in practice means a name Scryfall could not resolve,
-    since `verify` skips those and they then belong to no category at all.
-
-    Roles are TYPE-LINE categories, deliberately. Functional roles -- ramp,
-    draw, interaction -- are what a skeleton really wants, and they are not
-    inferrable without a heuristic this repo would have to invent. The one
-    functional count here is measured rather than guessed: accelerants come
-    from build_accel_profiles, the same gate the mana models use.
-    """
-    cmdrs = as_cmdrs(cmdr)
-    v = verify(cmdr, entries, scry)
-    parts = len(cmdrs) + v["lands"] + v["nonland"]
-    if parts != v["total"]:
-        missing = [n for n, why in v["illegal"] if why == "NOT FOUND"]
-        raise SystemExit(
-            f"skeleton: {v['total']} cards but "
-            f"{len(cmdrs)} commander(s) + {v['lands']} lands + "
-            f"{v['nonland']} non-land = {parts}. "
-            f"{len(missing)} card(s) resolved to nothing and are in no "
-            f"category: {missing or 'none -- and that is the surprising part'}")
-
-    curve, types = {}, {}
-    for n, q in entries.items():
-        c = scry.get(n.lower())
-        if not c:
-            continue
-        types[type_bucket(c["type_line"])] = \
-            types.get(type_bucket(c["type_line"]), 0) + q
-        if is_front_land(c):
-            continue
-        mv = int(float(front(c, "cmc", 0) or 0))
-        key = CURVE_TOP if mv >= CURVE_TOP else mv
-        curve[key] = curve.get(key, 0) + q
-
-    names = flat(cmdr, entries)[len(cmdrs):]
-    accels = [a for a in build_accel_profiles(names, scry)
-              if not a.get("restricted")]
-    return {"commanders": len(cmdrs), "lands": v["lands"],
-            "mdfc_land_backs": v["mdfc_land_backs"], "nonland": v["nonland"],
-            "total": v["total"], "avg_mv": v["avg_mv"],
-            "curve": curve, "types": types, "accelerants": len(accels),
-            "game_changers": len(v["game_changers"])}
 
 
 # Print order of the `own` buy list. Planeswalker and Battle are buckets of

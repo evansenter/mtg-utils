@@ -10,7 +10,7 @@ stay below them is MEASUREMENT, and floor_audit is where that lives.
 """
 import time
 from collections import defaultdict
-from mtg_utils.analysis import (CURVE_TOP, FLOOR_BAR, deck_skeleton, floor_audit, verify,
+from mtg_utils.analysis import (CURVE_TOP, FLOOR_BAR, floor_audit, verify,
                                 primer_audit)
 from mtg_utils.brackets import RULES_DATE, TOP
 from mtg_utils.cards import front_name
@@ -90,6 +90,13 @@ def report_verify(cmdr, entries, scry, fmt=None, size=None, bracket=None):
           f"{'' if ncmdr == 1 else 's'} + {v['nonland']} non-land "
           f"+ {v['lands']} lands  ({v['mdfc_land_backs']} MDFC land-backs)")
     print(f"  average non-land MV {v['avg_mv']:.2f}")
+    print("  curve (non-land)")
+    for mv in range(CURVE_TOP + 1):
+        n = v["curve"].get(mv, 0)
+        label = f"{mv}+" if mv == CURVE_TOP else str(mv)
+        # rstrip: an empty bar would leave trailing spaces, invisible in review
+        # and churn in a byte-exact snapshot.
+        print(f"    {label:>2} {n:3d}  {'#' * min(n, 40)}".rstrip())
     print(f"  Game Changers ({len(v['game_changers'])}, Scryfall game_changer): "
           f"{v['game_changers']}")
     if v["bracket_floor"]:
@@ -107,47 +114,6 @@ def report_verify(cmdr, entries, scry, fmt=None, size=None, bracket=None):
         print(f"  *** DECK IS {v['total']} CARDS, "
               f"{format_spec(fmt)['label'].upper()} IS {size} ***")
     return v
-
-
-def report_skeleton(cmdr, entries, scry):
-    """The slot budget and the curve. deck_skeleton computes and asserts it."""
-    s = deck_skeleton(cmdr, entries, scry)
-    ncmdr = s["commanders"]
-    print(f"\n=== SKELETON: {' + '.join(as_cmdrs(cmdr))} ===")
-    # The identity was ASSERTED by deck_skeleton before this line ran -- it is
-    # printed as a statement, not as arithmetic for the reader to check. A
-    # hand-written header once read "24 lands plus 75 non-land" for a
-    # 100-card deck, with the commander missing from the sum.
-    print(f"  {s['total']} = {ncmdr} commander{'' if ncmdr == 1 else 's'}"
-          f" + {s['lands']} lands + {s['nonland']} non-land   [checked]")
-    # The two manabase levers, side by side: land count and accelerant count
-    # are the pair you trade against each other before choosing any card.
-    print(f"  manabase levers: {s['lands']} lands"
-          f" (+{s['mdfc_land_backs']} MDFC land backs)"
-          f"   {s['accelerants']} accelerants at MV<=3")
-    print(f"  average non-land MV {s['avg_mv']:.2f}"
-          f"   Game Changers {s['game_changers']}")
-
-    nonland_cards = sum(s["curve"].values())
-    print(f"\n--- curve ({nonland_cards} non-land cards) ---")
-    for mv in range(CURVE_TOP + 1):
-        n = s["curve"].get(mv, 0)
-        label = f"{mv}+" if mv == CURVE_TOP else str(mv)
-        # rstrip: an empty bar would leave trailing spaces, which are
-        # invisible in review and churn in a byte-exact snapshot.
-        print(f"  {label:>3} {n:3d}  {'#' * min(n, 40)}".rstrip())
-
-    print(f"\n--- slots by type ({sum(s['types'].values())} non-commander"
-          f" cards) ---")
-    for t, n in sorted(s["types"].items(), key=lambda kv: (-kv[1], kv[0])):
-        print(f"  {t:14s} {n:3d}")
-    # Type lines are what can be counted. Ramp, draw and interaction are what
-    # a skeleton actually budgets, and inferring them needs a heuristic this
-    # repo would have to invent -- so they are absent rather than guessed.
-    print("\n  Types, not functional roles: ramp/draw/interaction are not "
-          "inferred.\n  The one measured functional count is the accelerants "
-          "above.")
-    return s
 
 
 def _say_empty(fmt):
@@ -491,7 +457,7 @@ def report_floor(cmdr, entries, scry, rec_cache=None, *, threshold=FLOOR_BAR,
 
     a = floor_audit(cmdr, entries, rank["rows"], rank["floors"], scry,
                     threshold, sort)
-    # Every count below is in CARDS, the units `verify` and `skeleton` report
+    # Every count below is in CARDS, the units `verify` reports
     # in, so the identity line reconciles against them rather than against a
     # distinct-name total that silently drops duplicate basics.
     c = a["counts"]
@@ -536,9 +502,8 @@ def report_floor(cmdr, entries, scry, rec_cache=None, *, threshold=FLOOR_BAR,
         print("  (nothing in this list is ranked at or above the bar)")
 
     # Asserted by floor_audit before this line ran, and printed as a
-    # statement rather than as arithmetic for the reader to check -- the same
-    # discipline the skeleton header uses. A card in no group would otherwise
-    # be a card the report neither prints nor counts.
+    # statement rather than as arithmetic for the reader to check. A card in no
+    # group would otherwise be a card the report neither prints nor counts.
     print(f"\n  {c['cards']} cards (commanders aside) = {c['lands']} "
           f"lands + {c['below']} below + {c['unranked']} unranked "
           f"+ {c['above']} at or above"

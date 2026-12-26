@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""Entry point. The tool now lives in mtg_utils/; this file stays so that every
-command already in use keeps working unchanged:
+"""Entry point. The tool now lives in mtg_utils/; this file stays so that
+commands keep their old spelling:
 
     python3 mana_model.py audit deck.txt --cache scry.json
 
 `python -m mtg_utils` does the same thing. `import mana_model` also still works
-as a library import -- mtg_utils re-exports everything the single file exposed,
-so a script that called mana_model.castable() does not care that the file was
-split up.
+as a library import, because mtg_utils re-exports its public names. What has been
+removed, and what replaces it, is in KNOWN_ISSUES.md #28, #30 and #31.
 
 The banner `--help` prints is mtg_utils.__doc__, not this docstring.
 """

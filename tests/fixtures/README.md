@@ -24,6 +24,8 @@ the one thing the golden suite exists to make impossible.
 | `primer.md` | A primer for the `multi` deck carrying one of each `primer` finding |
 | `primer.scry.json` | Scryfall records for the cards `primer.md` links — a **projection** |
 | `partner.txt` / `partner.scry.json` | Tymna / Thrasios, the partner pair: two commanders and a 98-card library |
+| `oracle_tags.jsonl` | Scryfall's tag file of 2026-12-25, cut to the tags `CATEGORIES` reads and the cards in `categories.scry.json` and `multi.scry.json` |
+| `categories.scry.json` | Scryfall records for thirteen cards that are easy to put in the wrong category — a **projection** to name, type and oracle id |
 | `ceiling.combos.json` | A real Commander Spellbook find-my-combos response for `partner.txt`, trimmed to whole combos |
 | `ceiling.lands.rec.json` | An EDHREC-shaped page ranking seven lands: four the roster can rank, three it deliberately cannot |
 | `ceiling.lands.scry.json` | Real Scryfall records for those seven — a **projection**, kept for their type lines |

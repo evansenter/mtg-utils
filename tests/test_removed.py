@@ -17,6 +17,7 @@ def _run(monkeypatch, capsys, *argv):
     ("write", ["deck.txt", "--adds=Opt", "--out=new.txt"], "pass deck.txt"),
     ("fetch", ["deck.txt"], "`verify`"),
     ("selftest", [], "`pytest`"),
+    ("skeleton", ["deck.txt"], "`verify` shows the curve"),
     ("contention", ["deck.txt", "--decks=a,b"], "nothing replaces it"),
 ])
 def test_a_removed_command_names_its_replacement(monkeypatch, capsys, cmd,

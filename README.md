@@ -149,7 +149,7 @@ quoted figure says which one produced it. `mana` names the rituals it counted
 and their net, on its own line, and prints nothing when the deck runs none.
 
 A ritual is **not** an accelerant and is never counted as one: the
-`accelerants counted:` line, `skeleton` and the `variants --accel` sweep all
+`accelerants counted:` line and the `variants --accel` sweep all
 mean sources, and the sweep varies exactly what that number says.
 
 **A triggered mana ability is the third category.** The activated-ability
@@ -233,16 +233,15 @@ five points; `KNOWN_ISSUES.md` #13 records them instead.
 
 | Command | What it does |
 |---|---|
-| `verify` | Count, copies, legality, colour identity, Game Changers, official bracket, average MV |
+| `verify` | Count, copies, legality, colour identity, Game Changers, official bracket, average MV, curve |
 | `mana` | The full mana pass: sources model + play simulation, with the tapped-land classes and the mulligan floor |
-| `skeleton` | Slot budget and curve: `100 = commanders + lands + non-land`, asserted |
 | `roster` | The roster walk: every cycle slot, IN / benched / buy |
 | `variants` | Land and accelerant count sweep. Slow, opt-in |
 | `combos` | Commander Spellbook full-deck audit |
 | `own` | Ownership vs the ManaBox export, plus a grouped buy list |
 | `moxfield` | Fetch a live deck into decklist format |
 | `diff` | Card-multiset diff of a local list against the live Moxfield deck |
-| `pass` | One deck or a plan of several: swap, compare, check, show the official bracket, write (`--arena` for an Arena import). Exits 2 if a deck breaks a rule |
+| `pass` | One deck or a plan of several: swap, compare, check, show the official bracket and what the cards do, write (`--arena` for an Arena import). Exits 2 if a deck breaks a rule |
 | `audit` | verify + mana + roster + combos + own |
 | `ceiling` | EDHREC inclusion: what is above the bar and missing, with ownership and price |
 | `floor` | The inverse: what is **in** the list and below the bar, so a cut has a number beside it |
@@ -274,31 +273,6 @@ work it always did and its mean is exactly as precise as it was; the error bar
 comes out of re-slicing that budget. `--reps=1` reproduces the pre-replicate
 numbers exactly at the same seed, and prints `±0.0`.
 
-### `skeleton` — the slot budget, before you pick cards
-
-```
-python3 mana_model.py skeleton deck.txt --cache scry.json
-```
-
-Land count, non-land count, the curve and the counts by type — the numbers you
-set *before* selecting cards, and the ones that otherwise get done by hand.
-
-**The identity is asserted, not printed for you to check.** `100 = commanders +
-lands + non-land` is verified in `deck_skeleton`, which raises when it does not
-hold and names the cards that landed in no category (in practice, a name
-Scryfall could not resolve). Hand arithmetic once shipped a header reading
-"24 lands plus 75 non-land" for a 100-card deck — the commander was missing
-from the sum and nothing caught it.
-
-The two manabase levers sit on one line, land count beside accelerants at
-MV ≤ 3, because they are what you trade against each other.
-
-Categories are **type lines**, not functional roles. Ramp, draw and interaction
-are what a skeleton really budgets, and they are not inferrable without a
-heuristic this repo would have to invent, so they are absent and said to be
-absent. The one functional count is measured: accelerants come from the same
-gate the mana models use.
-
 ### `pass` — the whole check in one command
 
 ```
@@ -327,6 +301,28 @@ code is 2. Your original lists are never overwritten. Lines starting with `#` ar
 ignored and not copied to the new list.
 
 The official bracket is always shown. It fails a deck only with `--bracket`.
+
+It also counts what the cards do, using Scryfall's community tags:
+
+```
+  categories (Scryfall tags of 2026-12-25)     before  after  average deck
+    targeted removal                                6      5             5
+      out: Cyclonic Rift
+    board wipes                                     2      0             2   NONE LEFT
+      out: Cyclonic Rift, Toxic Deluge
+```
+
+- A category that swaps empty or halve never fails a deck. It is repeated in the
+  last lines of the run, after every deck.
+- Lands and the commander are left out, and a card can count in several
+  categories. A card that only searches for lands is ramp, not a tutor. Edicts
+  are not targeted removal.
+- `average deck` is EDHREC's average deck for the commander, for reference. It is
+  left out for Brawl.
+- `--categories` names every card in each category and the cards in none. A new
+  card may be in none because nobody has tagged it yet.
+- The tags are one 6 MB download, kept in `--tag-cache` (`tags.json`) and
+  refreshed after 30 days.
 
 `--bracket` and `--format` apply to every deck in a plan.
 
@@ -810,8 +806,8 @@ line and prints in a single body. It is network-only, so no offline test could
 verify a split of it, and splitting unverifiable code that produces numbers is
 exactly what this repo exists to prevent. Left whole, deliberately.
 
-`mana_model.py` remains the entry point, so every command already in use keeps
-working. `python -m mtg_utils` is equivalent, and `import mana_model` still
+`mana_model.py` remains the entry point. A removed command names its replacement
+for one release, and `KNOWN_ISSUES.md` says why it went. `python -m mtg_utils` is equivalent, and `import mana_model` still
 works as a library import.
 
 ## Testing
@@ -838,7 +834,7 @@ looks plausible.
 
 `tests/test_golden.py` enforces it: it runs the current code over checked-in
 fixtures with a fixed seed and asserts the stdout is byte-identical to committed
-snapshots, for `verify`, `mana`, `roster`, `skeleton`, `variants` and
+snapshots, for `verify`, `mana`, `roster`, `variants` and
 `--help`, on five decks. `variants` is snapshotted at a reduced `--trials`: it
 sweeps six configurations, so at the default budget it would cost the suite
 more than everything else in it together.

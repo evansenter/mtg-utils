@@ -215,7 +215,7 @@ def test_a_conditional_second_clause_is_not_counted(mm):
 def test_a_ritual_is_never_an_accelerant(mm, scry):
     """ritual/kind is ritual, and the two lists are disjoint
 
-    The `accelerants counted:` line, `skeleton` and the `variants --accel`
+    The `accelerants counted:` line and the `variants --accel`
     sweep all COUNT accelerants. A ritual arriving in that list would change
     what the count means without changing what the sweep varies.
 
