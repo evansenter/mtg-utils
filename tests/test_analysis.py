@@ -1,4 +1,4 @@
-"""Ported from `selftest`: verify on a synthetic 100, and the Temp collapse."""
+"""Ported from `selftest`: verify on a synthetic 100."""
 from collections import Counter
 
 import pytest
@@ -84,24 +84,6 @@ def test_verify_reports_an_off_identity_card(mm, vscry):
     v = mm.verify(["Tymna the Weaver"], Counter({"Island": 97, "Llanowar Elves": 1,
                                                  "Sol Ring": 1}), vscry)
     assert v["ci_violations"] == [("Llanowar Elves", "G")]
-
-
-# --- contention: a Temp is not a separate physical deck ---------------
-def test_temp_base_name_strips_tag(mm):
-    """temp/base name strips tag"""
-    assert mm.deck_base_name("Muldrotha [Bracket 3 Temp]") == "muldrotha"
-
-
-def test_temp_collapses_into_its_main(mm):
-    """temp/collapses into its main"""
-    use = {"Muldrotha [Bracket 3]": {"x"}, "Muldrotha [Bracket 3 Temp]": {"x"},
-           "Teval [B4]": {"x"}}
-    assert sorted(mm.collapse_temps(use)) == ["Muldrotha [Bracket 3]", "Teval [B4]"]
-
-
-def test_temp_orphan_temp_stands_alone(mm):
-    """temp/orphan temp stands alone"""
-    assert sorted(mm.collapse_temps({"Sauron [Temp]": {"x"}})) == ["Sauron [Temp]"]
 
 
 # --- the library is the deck minus its commanders ----------------------

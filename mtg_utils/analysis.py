@@ -1,7 +1,6 @@
 """Compute, no printing. The report_* wrappers only format what these return."""
 import math
 import random
-import re
 
 from mtg_utils.brackets import bracket_floor, game_changer, is_fast_mana
 from mtg_utils.cards import (enters_tapped_turn, front,
@@ -144,7 +143,7 @@ def wildcard_cost(cmdr, entries, scry):
 
     Pure compute; report_own only formats it.
 
-    `own` and `contention` read a ManaBox export, which is PAPER. Arena has no
+    `own` reads a ManaBox export, which is PAPER. Arena has no
     equivalent -- there is no per-card ownership file to diff a list against --
     so the question that survives the translation is not "what do I still need
     to buy" but "what does this cost in wildcards", and that is a count by
@@ -159,7 +158,7 @@ def wildcard_cost(cmdr, entries, scry):
     printing's. A card reprinted at a different rarity costs a different
     wildcard, and `scry_fetch` stores whichever printing Scryfall returned for
     the name. Reported as a caveat rather than papered over: resolving the
-    Arena printing is a search per card, which is what `write --arena` does
+    Arena printing is a search per card, which is what `pass --arena` does
     and what this deliberately does not.
     """
     counts = {r: 0 for r in ARENA_RARITIES}
@@ -578,8 +577,8 @@ def sweep_variants(cmdr, entries, scry, land_deltas, accel_deltas, trials,
         raise SystemExit(
             f"variants: no Scryfall entry for {cmdr!r}, so its curve is "
             f"unknown and both columns of this table are read at it. Check "
-            f"the commander line of the decklist, or refresh the cache with "
-            f"`fetch`.")
+            f"the commander line of the decklist, or refetch with a new "
+            f"--cache.")
     _, cmv, _cpips = _cl[0]
     creq = pips_from_cost(_cpips)
     _cturn = max(cmv, len(creq), 1)
@@ -748,7 +747,13 @@ def compare_swap(cmdr, entries, scry, swaps, sims, trials, seed=17, reps=3,
             "sources_only_after": sorted(after_rows.keys() - base_rows.keys())}
 
 
-def ceiling_audit(cmdr, entries, rows, capped, owned, scry, threshold=50.0,
+# Two bars, because the two reports answer opposite questions. At 50% `ceiling`
+# usually found nothing missing: a card half of all decks run is already in.
+CEILING_BAR = 20.0
+FLOOR_BAR = 50.0
+
+
+def ceiling_audit(cmdr, entries, rows, capped, owned, scry, threshold=CEILING_BAR,
                   sort="inclusion", completions=None, fmt=None):
     """Which cards above the inclusion bar for this commander are missing.
 
@@ -879,7 +884,7 @@ def display_floor_bound(type_line, floors):
     return max(cands, key=lambda f: (f["floor"], f["header"]))
 
 
-def floor_audit(cmdr, entries, rows, floors, scry, threshold=50.0,
+def floor_audit(cmdr, entries, rows, floors, scry, threshold=FLOOR_BAR,
                 sort="inclusion"):
     """What the population thinks of the cards this list ALREADY runs.
 
@@ -1173,34 +1178,6 @@ def buy_list(cmdr, entries, scry, owned):
     return {"buckets": buckets, "total_usd": tot}
 
 
-def deck_base_name(name):
-    """Strip a trailing bracketed tag: 'Muldrotha [Bracket 3 Temp]' -> 'muldrotha'."""
-    return re.sub(r"[\[\(][^\]\)]*[\]\)]", "", name or "").strip().lower()
-
-
-def is_temp(name):
-    """'Muldrotha [Bracket 3 Temp]' is a Temp; 'Tempo Storm' is not. The word
-    has to sit inside the bracketed tag deck_base_name strips."""
-    return re.search(r"[\[\(][^\]\)]*\btemp\b[^\]\)]*[\]\)]", name or "",
-                     re.IGNORECASE) is not None
-
-
-def collapse_temps(use):
-    """Section 2: a Temp is an alternative build of the SAME physical deck, so
-    it does not compete for a card with its own main list. Counting both made
-    every shared card look contended and turned an output into a phantom
-    purchase line. Collapse a '[... Temp]' listing into the main it shares a
-    base name with; a Temp with no main of its own stands alone.
-    """
-    mains = {deck_base_name(n) for n in use if not is_temp(n)}
-    out = {}
-    for name, cards in use.items():
-        if is_temp(name) and deck_base_name(name) in mains:
-            continue
-        out[name] = cards
-    return out
-
-
 def primer_audit(text, cmdr, entries, scry):
     """Every `[[Card]]` in a primer, checked against Scryfall and the decklist.
 
@@ -1332,41 +1309,3 @@ def land_roster_note(row, deck_names):
                 better.append(("Triome", member))
     return {"cycle": (slot or {}).get("cycle"), "key": key, "better": better,
             "on_roster": slot is not None}
-
-
-def decisions_audit(decisions, cmdr, entries):
-    """The decision notes, keyed for lookup, plus the two ways they go stale.
-
-    Pure compute; report_ceiling only formats it.
-
-    A note is a JUDGEMENT, not a measurement, and this repo does not store
-    measurements -- `report_calibrate` says so in as many words. What makes a
-    note storable is that it is falsifiable, and these are the two ways it
-    falsifies:
-
-    `readmitted` -- the note says CUT and the card is in the list. Someone
-                    changed their mind, or added it back without seeing the
-                    note. Either way the note is now arguing against the deck
-                    it ships with.
-    `stale`      -- the reason cites a card the deck no longer holds.
-                    "Destroys your own Craterhoof Behemoth" stops being true
-                    the moment Craterhoof is cut, and nothing about cutting
-                    Craterhoof touches this line.
-
-    That second one is the whole reason the reasons use [[...]]: a free-text
-    reason cannot be checked at all, and an unfalsifiable note is exactly the
-    stored row this repo refuses to quote.
-    """
-    have = {front_name(n).lower() for n in list(entries) + as_cmdrs(cmdr)}
-    by_card, readmitted, stale = {}, [], []
-    for d in decisions:
-        key = front_name(d["card"]).lower()
-        by_card.setdefault(key, []).append(d)
-        if d["verdict"] in ("CUT", "TRAP") and key in have:
-            readmitted.append(d)
-        gone = [l["name"] for l in parse_primer_links(d["reason"])
-                if front_name(l["name"]).lower() not in have]
-        if gone:
-            stale.append(dict(d, gone=gone))
-    return {"decisions": decisions, "by_card": by_card,
-            "readmitted": readmitted, "stale": stale}

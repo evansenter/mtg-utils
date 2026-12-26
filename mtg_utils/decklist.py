@@ -17,7 +17,7 @@ def read_decklist(path):
     99-card deck whose second commander's colours read as identity violations.
 
     Format: the commander BLOCK comes first, then a blank line, then the deck
-    (this is exactly what `write` emits). A file with no blank line falls back
+    (this is exactly what `write_deck` emits). A file with no blank line falls back
     to "line one is the commander" so older files still read.
     """
     blocks, cur = [], []
@@ -64,17 +64,14 @@ def _key(name):
     return front_name(name).lower()
 
 
-def write_deck(cmdr, entries, out_path, expect_adds=(), expect_cuts=(),
-               size=None, fmt=None, notes=()):
+def write_deck(cmdr, entries, out_path, *, size=None, fmt=None):
     """Write the list, read it back, and assert what came back.
 
-    `notes` are decision lines (see decision_lines), written after the cards.
     `size` is the total the file must hold, commanders included; it defaults
     to the size of `fmt`, which defaults to Commander's 100. The ASSERTION is
-    right and stays -- it is the one thing `write` exists to provide, along
-    with --adds/--cuts. It was the constant that was wrong: a 60-card Standard
+    right and stays. It was the constant that was wrong: a 60-card Standard
     Brawl list could not be written at all, so the final list was assembled by
-    hand and neither check ran on it.
+    hand and no check ran on it.
     """
     fspec = format_spec(fmt)
     size = fspec["size"] if size is None else size
@@ -82,29 +79,15 @@ def write_deck(cmdr, entries, out_path, expect_adds=(), expect_cuts=(),
     lines = list(cmdrs) + [""]
     for n in sorted(entries, key=str.lower):
         lines.append(f"{entries[n]} {n}")
-    if notes:
-        lines += ["", *notes]
     with open(out_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     # read back and assert
     got = [l.rstrip("\n") for l in open(out_path, encoding="utf-8")]
     assert got[:len(cmdrs)] == cmdrs, f"commander lines wrong: {got[:len(cmdrs)]}"
     body = [l for l in got[len(cmdrs) + 1:] if l.strip()]
-    assert [l for l in body if l.startswith("#")] == list(notes), "notes lost"
-    body = [l for l in body if not l.startswith("#")]
     total = len(cmdrs) + sum(int(l.split(" ", 1)[0]) for l in body)
-    # Compared verbatim, a cut typed as its front face or in another case
-    # matched nothing, so the check passed with the card still in the file.
-    held = {_key(l.split(" ", 1)[1]) for l in body}
-    for a in expect_adds:
-        assert _key(a) in held, f"MISSING ADD: {a}"
-    for c in expect_cuts:
-        assert _key(c) not in held, f"CUT STILL PRESENT: {c}"
     print(f"\n=== WROTE {out_path} ===")
     print(f"  read back: {len(body)} entries, {total} cards, commander line OK")
-    if notes:
-        print(f"  kept {len(notes)} CUT/TRAP/DEFER note"
-              f"{'' if len(notes) == 1 else 's'}")
     assert total == size, (f"deck is {total} cards, {fspec['label']} is "
                           f"{size}")
     return total
@@ -118,7 +101,7 @@ ARENA_SET_CODE = {"dom": "dar"}
 
 
 def write_arena_deck(cmdr, entries, out_path, printings, expect_adds=(),
-                     expect_cuts=(), size=None, fmt=None):
+                     *, size=None, fmt=None):
     """Write an Arena import block, read it back, and assert what came back.
 
     Arena's format is not this repo's. It is
@@ -140,10 +123,8 @@ def write_arena_deck(cmdr, entries, out_path, printings, expect_adds=(),
     and reports it against the line number, so a file that is right for 58
     cards and silently wrong for one is the expensive failure here.
 
-    Same read-back-and-assert contract `write_deck` has, over the same
-    --adds/--cuts, because that contract is the whole reason `write` exists:
-    the run that prompted all of this hand-assembled a list precisely because
-    `write` refused it, and lost both checks.
+    Same read-back-and-assert contract `write_deck` has. `expect_adds` are the
+    cards a swap put in, checked by name in the file that came back.
     """
     fspec = format_spec(fmt)
     size = fspec["size"] if size is None else size
@@ -153,7 +134,7 @@ def write_arena_deck(cmdr, entries, out_path, printings, expect_adds=(),
         key = front_name(name).lower()
         if key not in printings:
             raise SystemExit(
-                f"write --arena: no importable Arena printing for "
+                f"no importable Arena printing for "
                 f"{front_name(name)!r}. Arena rejects a line with no "
                 f"'(SET) NUMBER' and names the line it stopped on, so this "
                 f"refuses to write the file rather than write one that fails "
@@ -178,13 +159,11 @@ def write_arena_deck(cmdr, entries, out_path, printings, expect_adds=(),
     total = len(cmdrs) + sum(int(l.split(" ", 1)[0]) for l in body)
     # Matched on the NAME between the quantity and the ' (SET' suffix, because
     # every line here carries a printing the caller never typed. Splitting on
-    # the space alone -- what write_deck can do -- would compare 'Abrade (SOA)
-    # 37' against 'Abrade' and pass no --adds check ever.
+    # the space alone would compare 'Abrade (SOA) 37' against 'Abrade' and find
+    # no add ever.
     held = {_key(l.split(" ", 1)[1].rsplit(" (", 1)[0]) for l in body}
     for a in expect_adds:
         assert _key(a) in held, f"MISSING ADD: {a}"
-    for c in expect_cuts:
-        assert _key(c) not in held, f"CUT STILL PRESENT: {c}"
     print(f"\n=== WROTE {out_path} (Arena import format) ===")
     print(f"  read back: {len(body)} entries, {total} cards, "
           f"Commander/Deck headers OK")
@@ -203,9 +182,8 @@ def _sep(spec):
     it, and every flag that takes card names uses this same rule.
 
     One function rather than the rule written out at each caller, because it
-    was written out at one caller and not the others for a while: --swap had
-    the escape hatch and --adds/--cuts split on ',' alone, so 'Ghalta, Primal
-    Hunger' could be swapped in but not added.
+    once was, and one flag had the escape hatch while another split on ','
+    alone.
     """
     return ";" if ";" in spec else ","
 
@@ -213,12 +191,9 @@ def _sep(spec):
 def split_names(spec):
     """'A,B' -> ['A', 'B'], ';' winning when present. Empty spec -> [].
 
-    Used by --adds and --cuts, which are names and nothing else. A comma
-    inside a name used to split it: --adds "Ghalta, Primal Hunger" became
-    'Ghalta' and 'Primal Hunger', and write_deck's read-back assertion then
-    failed with "MISSING ADD: Ghalta" -- an error that reads as a typo in a
-    name that was spelled correctly. The assertion is checking the deck it
-    wrote; it cannot know the name it was handed had already been halved.
+    Used by --lines, which is names and nothing else. A comma inside a name
+    splits it into two cards that do not exist, and the error then reads as a
+    typo in a name that was spelled correctly.
     """
     spec = (spec or "").strip()
     if not spec:
@@ -324,7 +299,7 @@ def by_front_face(names):
 
     The two sides of a diff do not agree on how to write a double-faced card.
     A decklist written by hand carries the front face alone; Moxfield returns
-    the full `A // B`; `write` emits whichever the file already held. Compared
+    the full `A // B`; `write_deck` emits whichever the file already held. Compared
     verbatim, one card sitting identically on both sides comes out as two
     differences -- one missing, one added -- and it does that for every DFC,
     adventure and split card in the list.
@@ -386,48 +361,3 @@ def diff_multiset(local_cmdrs, local_entries, live_cmdrs, live_main):
     same = ([front_name(x).lower() for x in ca]
             == [front_name(x).lower() for x in cb])
     return only_local, only_live, (None if same else (ca, cb))
-
-
-# A decision note, carried in the decklist file itself:
-#
-#   # CUT: Wakening Sun's Avatar -- destroys [[Craterhoof Behemoth]]
-#
-# The placement is the design. A separate ledger keyed by commander is a
-# second store that nothing keeps honest: its entries are invalidated by deck
-# changes it cannot observe, and nothing fails when they go stale. Kept in the
-# decklist, a note travels in the same file as the cards it reasons about,
-# changes in the same diff, and is reviewed by whoever changes the list. It is
-# also already ignored by every existing reader -- read_decklist has always
-# skipped '#' lines -- so no other caller sees a thing.
-#
-# Reasons cite cards with [[...]], the same markup a primer uses, so
-# parse_primer_links does the extraction for both and the staleness rule is
-# one implementation rather than two that drift.
-DECISION = re.compile(r"^#\s*(CUT|TRAP|DEFER):\s*(.+?)\s+--\s+(.*)$", re.I)
-
-
-def decision_lines(path):
-    """The CUT / TRAP / DEFER notes in a decklist, as written."""
-    with open(path, encoding="utf-8") as f:
-        return [l.strip() for l in f if DECISION.match(l.strip())]
-
-
-def read_decisions(path):
-    """The CUT / TRAP / DEFER notes in a decklist, in file order.
-
-    Verdicts are a deliberately short vocabulary. A trap is the permanent end
-    of the same ledger a cut sits on -- "I looked at this and the answer is
-    no, and it will still be no next time" -- and a defer is the same sentence
-    with a date on it. Three words cover what a rejection can mean; more would
-    be a taxonomy nobody maintains.
-    """
-    out = []
-    with open(path, encoding="utf-8") as f:
-        for n, line in enumerate(f, 1):
-            m = DECISION.match(line.strip())
-            if not m:
-                continue
-            verdict, card, reason = m.groups()
-            out.append({"verdict": verdict.upper(), "card": card.strip(),
-                        "reason": reason.strip(), "line": n})
-    return out

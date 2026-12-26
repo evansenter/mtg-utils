@@ -1,4 +1,4 @@
-"""`write --arena`: the import block, and which printing each line names.
+"""`pass --arena`: the import block, and which printing each line names.
 
 Arena's importer does not take a bare card name. It takes
 
@@ -14,6 +14,8 @@ for the brawl fixture -- every Arena printing of every card in it, projected to
 the five fields the rules read, and captured with NO format filter applied so
 the selection is what the suite tests rather than something already decided.
 """
+import contextlib
+import io
 import json
 import os
 import shutil
@@ -22,7 +24,7 @@ from collections import Counter
 
 import pytest
 
-from conftest import FIXTURES, run_cli
+from conftest import FIXTURES
 
 ARENA = os.path.join(FIXTURES, "brawl.arena.json")
 BRAWL = os.path.join(FIXTURES, "brawl.txt")
@@ -206,14 +208,18 @@ def test_the_capture_exercises_the_choice(mm, arena_cache, no_network):
 
 
 # --- the file it writes ------------------------------------------------
-def _write(mm, tmp_path, arena_cache, *extra):
+def _write(mm, tmp_path, arena_cache, adds=()):
+    """What `pass --arena` does, without the simulation around it."""
     out = os.path.join(str(tmp_path), "arena.txt")
-    text = run_cli(mm, ["write", BRAWL,
-                        f"--cache={os.path.join(FIXTURES, 'brawl.scry.json')}",
-                        "--format=standardbrawl", "--arena",
-                        f"--arena-cache={arena_cache}", f"--out={out}"]
-                   + list(extra), str(tmp_path))
-    return text, open(out, encoding="utf-8").read()
+    cmdr, entries = mm.read_decklist(BRAWL)
+    prints, missing = mm.arena_printings(mm.flat(cmdr, entries),
+                                         "standardbrawl", arena_cache)
+    assert missing == []
+    text = io.StringIO()
+    with contextlib.redirect_stdout(text):
+        mm.write_arena_deck(cmdr, entries, out, prints, adds,
+                            fmt="standardbrawl")
+    return text.getvalue(), open(out, encoding="utf-8").read()
 
 
 def test_the_block_structure_is_arenas(mm, tmp_path, arena_cache, no_network):
@@ -271,33 +277,22 @@ def test_the_commander_is_written_as_its_front_face(mm, tmp_path, arena_cache,
 
 def test_the_read_back_reports_the_totals(mm, tmp_path, arena_cache,
                                           no_network):
-    """arena/the same read-back assertion `write` exists for
-
-    The run that prompted all of this hand-assembled its list precisely
-    because `write` refused a 60-card deck, and lost this check with it.
-    """
+    """arena/the totals come from the file, not from the deck passed in"""
     text, _got = _write(mm, tmp_path, arena_cache)
     assert "read back: 45 entries, 60 cards, Commander/Deck headers OK" in text
 
 
-def test_adds_and_cuts_match_past_the_printing(mm, tmp_path, arena_cache,
-                                               no_network):
-    """arena/--adds compares the NAME, not the whole line
+def test_adds_match_past_the_printing(mm, tmp_path, arena_cache, no_network):
+    """arena/an add is compared by NAME, not by the whole line
 
     Every line here carries a `(SET) NUMBER` the caller never typed, so a
     check that split on the first space would compare 'Abrade (SOA) 37'
-    against 'Abrade' and pass no --adds check ever -- an assertion that
-    cannot fail is one nobody should trust.
+    against 'Abrade' and never find an add.
     """
-    text, _got = _write(mm, tmp_path, arena_cache, "--adds=Abrade;",
-                        "--cuts=Sol Ring;")
+    text, _got = _write(mm, tmp_path, arena_cache, ["Abrade"])
     assert "read back:" in text
-    # And it can still FAIL. A check that passes for every input is not a
-    # check; the AssertionError propagates out of the CLI rather than being
-    # caught and printed, which is what write_deck does too.
-    with pytest.raises(AssertionError) as e:
-        _write(mm, tmp_path, arena_cache, "--adds=Sol Ring;")
-    assert "MISSING ADD: Sol Ring" in str(e.value)
+    with pytest.raises(AssertionError, match="MISSING ADD: Sol Ring"):
+        _write(mm, tmp_path, arena_cache, ["Sol Ring"])
 
 
 def test_a_card_with_no_printing_refuses_the_write(mm, tmp_path):

@@ -74,10 +74,8 @@ def test_split_names(mm, spec, want):
 def test_split_names_keeps_a_comma_inside_a_name(mm):
     """names/a comma in a name survives
 
-    'Ghalta, Primal Hunger' is one card. --adds and --cuts split on ',' alone,
-    so it arrived at write_deck as two names, and the read-back assertion
-    failed with "MISSING ADD: Ghalta" -- an error naming a card the user never
-    typed, about a name they spelled correctly.
+    'Ghalta, Primal Hunger' is one card. Split on ',' alone it became two,
+    and the error named a card the user never typed.
 
     Asserted as one element rather than as a substring: 'Ghalta' is a prefix of
     the full name, so `any("Ghalta" in n for n in got)` passes on the split
@@ -88,9 +86,9 @@ def test_split_names_keeps_a_comma_inside_a_name(mm):
 
 
 def test_the_two_name_flags_agree_on_the_separator(mm):
-    """names/--swap and --adds split alike
+    """names/--swap and --lines split alike
 
-    The bug was a divergence: --swap had the ';' escape hatch and --adds/--cuts
+    The bug was a divergence: --swap had the ';' escape hatch and a name list
     did not, so the same card name could be swapped in but not added. Both go
     through _sep now, and this is where they would disagree again first.
     """

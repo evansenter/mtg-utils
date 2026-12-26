@@ -1,13 +1,10 @@
 """`own --arena`: what a list costs in WILDCARDS, not in dollars.
 
-`own` and `contention` read a ManaBox export, which is paper. Arena has no
+`own` reads a ManaBox export, which is paper. Arena has no
 per-card ownership file to diff a list against, so the paper question -- what
 is still missing -- has no Arena answer. What survives the translation is what
 the list COSTS, and Arena grants wildcards by rarity without converting between
 them, so that is four numbers rather than one price.
-
-`contention` has no Arena analogue at all and declines rather than printing a
-page of reassurance about a constraint that does not exist.
 """
 import json
 import os
@@ -117,15 +114,3 @@ def test_own_without_arena_is_the_paper_buy_list(mm, tmp_path):
     out = run_cli(mm, ["own"] + BRAWL, str(tmp_path))
     assert "BUY LIST (absent from ManaBox_Collection.csv)" in out
     assert "ARENA WILDCARDS" not in out
-
-
-def test_contention_declines_on_arena(mm, tmp_path):
-    """arena/contention has no Arena analogue and says so
-
-    On Arena a card in your collection is in every deck that wants it, so
-    every row would read "no contention". An empty table and an inapplicable
-    question look identical, and only one of them is worth printing.
-    """
-    out = run_cli(mm, ["contention"] + BRAWL + ["--arena"], str(tmp_path))
-    assert "Not applicable on Arena" in out
-    assert "owned copies vs physical decks" not in out.lower()

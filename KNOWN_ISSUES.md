@@ -1961,3 +1961,35 @@ test that wants a canned response patches `subprocess.run` itself.
   Delete one only after verifying the failure it describes can no longer occur.
   When moving code, check the comment block moved with it — blocks separated by
   a blank line are easy to strand.
+
+---
+
+## 30. Four commands and the decision notes were removed — CHANGED
+
+A review of how the tool is really used (2026-12) found these unused, or doing
+what another command already did. For one release each removed command prints its
+replacement and exits 2; after that, drop `REMOVED` from `cli.py`.
+
+| gone | use instead | why |
+|---|---|---|
+| `write`, `--adds`, `--cuts` | `pass --out`, with `--arena` for an import | `pass` wrote a byte-identical file and also checked it against the whole deck |
+| `fetch` | any command that reads the deck, such as `verify` | they all fill the cache |
+| `selftest` | `pytest` | it only called it |
+| `contention` | nothing | how many decks want a card no longer decides anything |
+| `# CUT:`, `# TRAP:`, `# DEFER:` notes | nothing | nobody wrote them |
+
+A list that still has the notes loads as before, because every `#` line has
+always been ignored. `pass --out` no longer copies them.
+
+From the library: `collapse_temps`, `is_temp`, `deck_base_name`,
+`report_contention`, `DECISION`, `decision_lines`, `read_decisions` and
+`decisions_audit`; `write_deck`'s `expect_adds`, `expect_cuts` and `notes`;
+`write_arena_deck`'s `expect_cuts`; and `report_ceiling`'s `decklist`. Both
+writers take `size` and `fmt` by keyword only, so an old positional call is a
+TypeError.
+
+`ceiling` now defaults to a 20% bar, because at 50% it usually found nothing
+missing. `floor` stays at 50%. `--bar` still sets either one.
+
+`CLAUDE.md` used to say the command surface only grows. It now says a removal
+needs an entry here.

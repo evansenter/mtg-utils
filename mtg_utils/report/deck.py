@@ -10,7 +10,7 @@ stay below them is MEASUREMENT, and floor_audit is where that lives.
 """
 import time
 from collections import defaultdict
-from mtg_utils.analysis import (CURVE_TOP, deck_skeleton, floor_audit, verify,
+from mtg_utils.analysis import (CURVE_TOP, FLOOR_BAR, deck_skeleton, floor_audit, verify,
                                 primer_audit)
 from mtg_utils.brackets import RULES_DATE, TOP
 from mtg_utils.cards import front_name
@@ -44,12 +44,17 @@ from mtg_utils.sources.spellbook import spellbook, variant_says_illegal
 FLOOR_NAME_MIN = 44
 
 
+def bracket_line(v):
+    """The official bracket a `verify` result allows, in one line."""
+    floor, n = v["bracket_floor"], v["bracket_cards"]
+    return (f"  official bracket: {floor}{'' if floor == TOP else ' or higher'}, "
+            f"by card counts alone ({n} Game Changer{'' if n == 1 else 's'}, "
+            f"{len(v['fast_mana'])} permanent fast mana; rules of {RULES_DATE})")
+
+
 def _bracket_lines(v, target):
-    n = v["bracket_cards"]
-    floor, fast = v["bracket_floor"], len(v["fast_mana"])
-    print(f"  official bracket: {floor}{'' if floor == TOP else ' or higher'}, "
-          f"by card counts alone ({n} Game Changer{'' if n == 1 else 's'}, "
-          f"{fast} permanent fast mana; rules of {RULES_DATE})")
+    floor = v["bracket_floor"]
+    print(bracket_line(v))
     if floor < TOP:
         print("    not checked: two-card combos, extra turns, mass land denial")
     if v["stale_game_changers"]:
@@ -440,7 +445,7 @@ def _floor_unranked_rows(rows, width):
               f"({n} ranked row{'' if n == 1 else 's'}{cap})")
 
 
-def report_floor(cmdr, entries, scry, rec_cache=None, *, threshold=50.0,
+def report_floor(cmdr, entries, scry, rec_cache=None, *, threshold=FLOOR_BAR,
                  sort="inclusion", fmt=None, page=None):
     """The inverse of `ceiling`: what is IN the list and the population is not.
 

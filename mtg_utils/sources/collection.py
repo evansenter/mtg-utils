@@ -19,7 +19,7 @@ def load_collection(path=None):
         # after verify and mana had printed, as a traceback.
         raise SystemExit(
             f"no ManaBox collection export at {path}. Ownership (own, roster, "
-            f"ceiling, contention, audit) needs one: pass --collection PATH "
+            f"ceiling, audit) needs one: pass --collection PATH "
             f"or set MTG_COLLECTION.")
     owned = defaultdict(int)
     with open(path, encoding="utf-8-sig") as f:

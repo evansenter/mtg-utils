@@ -21,8 +21,7 @@ dev dependency.
 
 ```
 # deck.txt: the commander, a blank line, then "1 Card Name" per line
-python3 mana_model.py fetch deck.txt --cache scry.json    # one Scryfall pass
-python3 mana_model.py verify deck.txt --cache scry.json   # count, legality, identity
+python3 mana_model.py verify deck.txt --cache scry.json   # count, legality, identity; fills the cache
 python3 mana_model.py mana deck.txt --cache scry.json     # the manabase
 python3 mana_model.py variants deck.txt --cache scry.json # +/- lands and rocks
 python3 mana_model.py variants deck.txt --cache scry.json \
@@ -33,7 +32,7 @@ To see the output before writing a decklist, run it on a committed fixture:
 `python3 mana_model.py mana tests/fixtures/multi.txt --cache
 tests/fixtures/multi.scry.json` (a complete cache is never written to).
 
-After the first fetch those run offline. `mana` takes a second or two: the
+After the first run those are offline. `mana` takes a second or two: the
 Monte Carlo replicates run one per CPU (`--jobs`), and the figures are
 identical at any `--jobs`. `roster`, `own` and `audit` also read ownership
 from a ManaBox CSV export — pass `--collection PATH` or set
@@ -234,7 +233,6 @@ five points; `KNOWN_ISSUES.md` #13 records them instead.
 
 | Command | What it does |
 |---|---|
-| `fetch` | Build or refresh the Scryfall cache for a decklist |
 | `verify` | Count, copies, legality, colour identity, Game Changers, official bracket, average MV |
 | `mana` | The full mana pass: sources model + play simulation, with the tapped-land classes and the mulligan floor |
 | `skeleton` | Slot budget and curve: `100 = commanders + lands + non-land`, asserted |
@@ -242,17 +240,14 @@ five points; `KNOWN_ISSUES.md` #13 records them instead.
 | `variants` | Land and accelerant count sweep. Slow, opt-in |
 | `combos` | Commander Spellbook full-deck audit |
 | `own` | Ownership vs the ManaBox export, plus a grouped buy list |
-| `contention` | Copies owned vs the number of decks wanting the card |
 | `moxfield` | Fetch a live deck into decklist format |
-| `write` | Write the final 100 and assert it back, keeping `# CUT:`, `# TRAP:` and `# DEFER:` notes (not with `--arena`) |
 | `diff` | Card-multiset diff of a local list against the live Moxfield deck |
-| `pass` | One deck or a plan of several: swap, compare, check, write. Exits 2 if a deck breaks a rule |
+| `pass` | One deck or a plan of several: swap, compare, check, show the official bracket, write (`--arena` for an Arena import). Exits 2 if a deck breaks a rule |
 | `audit` | verify + mana + roster + combos + own |
 | `ceiling` | EDHREC inclusion: what is above the bar and missing, with ownership and price |
 | `floor` | The inverse: what is **in** the list and below the bar, so a cut has a number beside it |
 | `primer` | Check every `[[Card]]` link in a primer against the list (`--primer`); exits 2 on a finding |
 | `calibrate` | Re-measure every live deck into one table |
-| `selftest` | Run the test suite |
 
 `python3 mana_model.py --help` lists every flag with its default. The ones
 that change what a check MEANS rather than how hard it measures are
@@ -328,8 +323,10 @@ Only a broken rule fails a deck: the wrong size, too many copies of a card, an
 illegal, off-colour or unknown card, a swap that can't be applied, a file that
 doesn't read back, or a deck over `--bracket`. Mana, combos and ownership are
 warnings. A failing deck writes nothing, the others still run, and the exit
-code is 2. Your original lists are never overwritten, and `# CUT:`, `# TRAP:`
-and `# DEFER:` notes carry over (not into an `--arena` import).
+code is 2. Your original lists are never overwritten. Lines starting with `#` are
+ignored and not copied to the new list.
+
+The official bracket is always shown. It fails a deck only with `--bracket`.
 
 `--bracket` and `--format` apply to every deck in a plan.
 
@@ -358,7 +355,8 @@ it can find nothing missing. `--page` reads EDHREC's page for one bracket
 (`exhibition`, `core`, `upgraded`, `optimized`, `cedh`), in `ceiling` and in
 `floor`. Those are EDHREC's own labels, not the official brackets.
 
-Which cards above the inclusion bar for this commander are **not** in the list,
+Which cards above the inclusion bar for this commander (`--bar`, 20% by default)
+are **not** in the list,
 whether they are already owned, and what the rest cost. **Network** on a cache
 miss, like `calibrate`; the frozen fixtures under `tests/fixtures/` keep the
 suite offline.
@@ -381,56 +379,6 @@ Four things this encodes so they are not rediscovered:
 With `--page`, the number of decks behind the page is printed, and below five
 decks **no percentage is quoted at all** — at four, every card is 25%, 50%, 75%
 or 100%.
-
-#### Decision notes: why a card is *not* in the list
-
-Ten of nineteen rows on a real run were cards already rejected, with reasons.
-Without a record every run re-litigates them. The record lives **in the
-decklist**, as comments `read_decklist` has always skipped:
-
-```
-# CUT: Wakening Sun's Avatar -- board wipe kills [[Craterhoof Behemoth]] too
-# TRAP: Sword of the Animist -- ramp that needs combat; [[Sol Ring]] is faster
-# DEFER: Displacer Kitten -- revisit once [[Dockside Extortionist]] is in
-```
-
-`ceiling` then annotates the row instead of re-proposing the card:
-
-```
-  Displacer Kitten                      7.9%  -0.045     896/11360    0  $29.99
-      DEFER revisit once [[Dockside Extortionist]] is in
-```
-
-Three decisions, and each is the opposite of the obvious one:
-
-**In the decklist, not a separate store keyed by commander.** A second store is
-a thing nothing keeps honest — its entries are invalidated by deck changes it
-cannot observe, and nothing fails when they go stale. In the decklist, a note
-travels in the same file as the cards it reasons about, changes in the same
-diff, and is reviewed by whoever edits the list. It is also keyed **per deck**,
-which is the right key: two builds of the same commander diverge on the first
-swap.
-
-**Annotates, never suppresses.** Hiding rejected rows behind a flag is the one
-thing a note must not do — a stale `CUT` would silently remove a card that has
-since become right, and a shorter table reads as less work to do.
-
-**The notes are falsifiable, which is what makes them storable at all.** This
-repo does not store measurements; `report_calibrate` says *never quote a stored
-row*. A judgement can be stored only if something can tell you it has gone
-wrong, so reasons cite cards with `[[...]]` — the same markup `primer` uses,
-checked by the same extractor — and `ceiling` reports both ways a note expires:
-
-```
-  NOTES THAT NOW CONTRADICT THE LIST (1):
-    line 12: Sol Ring is marked CUT and is IN the deck
-
-  NOTES WHOSE REASON HAS EXPIRED (1):
-    line 11: Displacer Kitten -- reason cites Dockside Extortionist, no longer in the deck
-```
-
-The separator is ` -- ` rather than a comma or a colon because card names
-contain commas constantly — every *"Name, the Title"* legend.
 
 #### Land rows are cross-referenced against the roster
 
@@ -672,8 +620,8 @@ it moves no other figure.
 
 A name that cannot be measured is **refused by name** rather than left out: a
 card that is not in the deck, a land, a mana value of 0, or a card that comes
-down past the horizon (raise it with `--turns`). `;` separates names, as with
-`--adds`; a lone name containing a comma needs a trailing one.
+down past the horizon (raise it with `--turns`). `;` separates names; a
+lone name containing a comma needs a trailing one.
 
 ### Measuring a named swap
 
@@ -744,11 +692,9 @@ Commanders are always a **list** internally. Taking only line one silently
 produced a 99-card deck whose second commander's colours read as identity
 violations.
 
-`write` emits exactly this format and reads it back with assertions —
-the count is 100, every intended add is present, every intended cut is absent.
-Those assertions **raise**; they do not warn. A delivered list once did not
-contain a swap its accompanying message described and was imported in good
-faith.
+`pass --out` writes exactly this format, reads it back and fails the deck unless
+the file holds the same cards. A delivered list once did not contain a swap its
+accompanying message described and was imported in good faith.
 
 ## API quirks that are load-bearing
 
@@ -854,8 +800,8 @@ tests/
 
 **Compute is separate from printing, and that separation is load-bearing.**
 `verify`, `analyse_mana`, `sweep_variants`, `roster_walk`, `buy_list`,
-`worst_lines`, `commander_lines`, `parse_moxfield`, `diff_multiset` and
-`collapse_temps` return data; the `report_*` wrappers only
+`worst_lines`, `commander_lines`, `parse_moxfield` and `diff_multiset` return
+data; the `report_*` wrappers only
 format it. That is what lets a test assert on numbers instead of scraping
 stdout. Keep it that way.
 
@@ -871,7 +817,7 @@ works as a library import.
 ## Testing
 
 ```
-pytest                      # or: python3 mana_model.py selftest
+pytest
 ```
 
 Around 850 cases, offline, under half a minute. Deliberately rounded: the

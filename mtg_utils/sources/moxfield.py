@@ -7,7 +7,7 @@ from collections import Counter
 from mtg_utils.sources import UA_BROWSER
 
 def parse_moxfield(d):
-    """v3 shape, as a PURE function so a shape change is caught by selftest.
+    """v3 shape, as a PURE function so a shape change is caught by a test.
 
     Boards nest under `boards`, cards are keyed by opaque internal ids, and the
     board key union includes `partners` alongside `commanders`. This is the
