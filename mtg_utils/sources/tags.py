@@ -8,6 +8,7 @@ import gzip
 import json
 import subprocess
 import time
+import zlib
 
 from mtg_utils.categories import CATEGORIES, category_ids
 from mtg_utils.sources import UA_TOOL
@@ -34,7 +35,8 @@ def _download():
         text = gzip.decompress(_get(index["jsonl_download_uri"])).decode("utf-8")
         tags = [json.loads(l) for l in text.splitlines() if l.strip()]
         return index["updated_at"][:10], category_ids(tags)
-    except (ValueError, KeyError, TypeError, OSError, EOFError) as e:
+    except (ValueError, KeyError, TypeError, OSError, EOFError,
+            zlib.error) as e:
         raise SystemExit(f"Scryfall's tag file could not be read: {e!r}")
 
 

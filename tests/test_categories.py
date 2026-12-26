@@ -158,6 +158,17 @@ def test_a_renamed_tag_is_reported_even_with_an_old_copy(served, rows, ids,
     assert "no 'sweeper' tag any more" in problem
 
 
+@pytest.mark.parametrize("body", [
+    gzip.compress(b"{}")[:12], b"<html>", gzip.compress(b"")[:10] + b"\xff" * 9],
+    ids=["cut short", "not gzip", "damaged"])
+def test_a_damaged_download_is_reported(monkeypatch, body):
+    monkeypatch.setattr(tags_mod, "_get", lambda url: (
+        body if url.endswith(".gz") else
+        b'{"updated_at": "2027-02-01", "jsonl_download_uri": "x.gz"}'))
+    with pytest.raises(SystemExit, match="could not be read"):
+        tag_fetch()
+
+
 def test_a_cache_that_cannot_be_opened_is_not_fatal(served, ids, tmp_path):
     date, got, problem = tag_fetch(str(tmp_path))
     assert (date, got) == ("2026-12-25", ids)
